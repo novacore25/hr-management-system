@@ -477,4 +477,26 @@ Staf Noah Jeremy dipindahkan ke divisi HYPE di pertengahan bulan November 2026 m
 3. **Preservasi Riwayat Bulan Lampau**:
    Data penugasan KPI untuk bulan-bulan sebelum bulan berjalan tetap dipertahankan sesuai snapshot historis aslinya agar riwayat evaluasi masa lalu tidak terdistorsi.
 
+---
+
+### [2026-11-30] Fitur Koreksi Laporan KPI Khusus Executive dengan Audit Trail Lengkap
+
+**Konteks:**
+Sebelumnya, Executive hanya dapat memonitor realisasi harian staf secara pasif (read-only) pada halaman Aktivitas Harian (`/dashboard/executive/activity`). Jika terdapat kesalahan input data aktual di tanggal tertentu (misalnya tanggal 27 November terisi 27 dan ingin dikoreksi menjadi 30), Executive harus meminta staf untuk merevisi mandiri lewat akun staf. Di sisi lain, bila ada koreksi langsung dari manajemen tingkat atas, dibutuhkan mekanisme pencatatan audit log yang transparan agar setiap perubahan angka, aktor, dan alasannya dapat ditelusuri per baris laporan.
+
+**Keputusan:**
+1. **Tabel Audit Log Terisolasi (`daily_report_audit_logs`) via Migrasi 0026**:
+   - Dibuat tabel `daily_report_audit_logs` untuk mencatat riwayat perubahan nilai laporan harian.
+   - Kolom mencakup: `id`, `daily_report_id`, `assignment_id`, `actor_id`, `actor_name`, `actor_role`, `previous_value`, `new_value`, `previous_notes`, `new_notes`, `reason`, dan `created_at`.
+   - Foreign key cascading delete ke `daily_reports`, `kpi_assignments`, dan `users`.
+2. **Backend DAL & Otomatisasi Perhitungan (`src/server/dal/assignments.ts` & `PATCH /api/daily-reports`)**:
+   - Fungsi `updateDailyReport` menerima metadata `actor` dan secara otomatis meng-insert record ke `daily_report_audit_logs`.
+   - Total assignment (`actual_total`, capaian %, dan kategori performa) langsung dihitung ulang via `recalcAssignmentTotals(assignmentId)`.
+   - Query `listReportsInRange` dan `listReportsForAssignment` menyertakan relasi `auditLogs` dalam satu batch query (bebas masalah N+1).
+3. **UI Terkunci Khusus Executive di DailyActivityFeed (`src/components/kpi/DailyActivityFeed.tsx`)**:
+   - Tombol Edit (ikon Pencil) hanya dirender jika `userRole === 'executive' || userRole === 'developer'`.
+   - Modal Koreksi Laporan KPI mewajibkan pengisian "Nilai Aktual Baru" dan "Alasan Perubahan / Koreksi" sebelum disimpan.
+   - Setiap baris laporan yang memiliki riwayat koreksi menampilkan tombol badge dropdown `Riwayat Update (N)` yang dapat di-expand untuk melihat detail revisi (siapa yang mengubah, kapan, perubahan nilai sebelumnya -> baru, catatan, dan alasannya).
+
+
 

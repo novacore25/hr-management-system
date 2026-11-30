@@ -2772,6 +2772,39 @@ Ketika staf ingin melakukan update, pengisian, atau pengubahan pada KPI yang tel
 - `npm run verify:build`: 63/63 routes lolos (PASS).
 - Verifikasi DB Langsung: 49 baris assignment Noah Jeremy di bulan November 2026 terverifikasi berstatus `department_name = HYPE`.
 
+---
+
+## Fitur Koreksi Laporan KPI Khusus Executive & Dropdown Riwayat Update (30 November 2026)
+
+### Latar Belakang & Kebutuhan Pengguna
+- Pengguna meminta agar Executive dapat mengoreksi laporan harian staf langsung dari halaman Aktivitas Harian (`/dashboard/executive/activity`), khusus untuk peran Executive.
+- Pengguna juga meminta agar setiap edit/update memiliki riwayat perubahan (audit trail) yang tercatat dan dapat dilihat melalui tombol log/dropdown riwayat di tiap baris tanggal laporan.
+
+### Implementasi yang Dilakukan
+1. **Migrasi Database PostgreSQL (`drizzle/0026_daily_report_audit_logs.sql`) & Drizzle Schema**:
+   - Dibuat tabel `daily_report_audit_logs` dengan kolom: `id`, `daily_report_id`, `assignment_id`, `actor_id`, `actor_name`, `actor_role`, `previous_value`, `new_value`, `previous_notes`, `new_notes`, `reason`, dan `created_at`.
+   - Indexing dan foreign key cascading delete ke `daily_reports`, `kpi_assignments`, dan `users`.
+   - Diterapkan langsung ke PostgreSQL VPS `db_hr_system` dan skema Drizzle di `src/db/schema.ts`.
+2. **Backend DAL & API Route**:
+   - `src/server/dal/assignments.ts`:
+     - Fungsi `toAuditLog` & penambahan relasi `auditLogs` di `listReportsInRange` serta `listReportsForAssignment` dengan batch query.
+     - Fungsi `updateDailyReport` diperbarui untuk mencatat aktor pengubah, nilai lama, nilai baru, dan alasan koreksi ke `daily_report_audit_logs`.
+     - Otomatis memanggil `recalcAssignmentTotals` agar total aktual, persentase capaian, dan performa langsung ter-recalc.
+   - `src/app/api/daily-reports/route.ts`:
+     - Method `PATCH` menerima parameter `reason` dan meneruskan profil aktor (`me.id`, `profile.name`, `profile.kpiRole`, `reason`) ke `updateDailyReport`.
+3. **Antarmuka UI DailyActivityFeed (`src/components/kpi/DailyActivityFeed.tsx`)**:
+   - Pemeriksaan peran: tombol "Edit" hanya dirender jika `userRole === 'executive' || userRole === 'developer'`.
+   - Modal Koreksi Laporan KPI: memuat ringkasan data staf & KPI, input angka baru, alasan koreksi (wajib), dan catatan laporan (opsional).
+   - Tombol Dropdown Riwayat: setiap baris laporan yang pernah diedit menampilkan tombol `Riwayat Update (N)` dengan ikon History.
+   - Expandable Timeline Riwayat: menampilkan siapa yang mengedit (nama & role), waktu perubahan, angka lama ➔ angka baru, catatan baru, dan alasan koreksi.
+
+### Hasil Verifikasi
+- `npm run verify:reportaudit`: 17/17 PASS.
+- `npm run verify`: 10/10 PASS.
+- `npm run verify:build`: 63/63 routes lolos (PASS).
+- Migrasi DB VPS: tabel `daily_report_audit_logs` terverifikasi aktif dengan 4 indeks dan 3 FK constraints.
+
+
 
 
 ---
@@ -2941,5 +2974,38 @@ Ketika staf ingin melakukan update, pengisian, atau pengubahan pada KPI yang tel
 - `npm run verify`: 10/10 PASS.
 - `npm run verify:build`: 63/63 routes lolos (PASS).
 - Verifikasi DB Langsung: 49 baris assignment Noah Jeremy di bulan November 2026 terverifikasi berstatus `department_name = HYPE`.
+
+---
+
+## Fitur Koreksi Laporan KPI Khusus Executive & Dropdown Riwayat Update (30 November 2026)
+
+### Latar Belakang & Kebutuhan Pengguna
+- Pengguna meminta agar Executive dapat mengoreksi laporan harian staf langsung dari halaman Aktivitas Harian (`/dashboard/executive/activity`), khusus untuk peran Executive.
+- Pengguna juga meminta agar setiap edit/update memiliki riwayat perubahan (audit trail) yang tercatat dan dapat dilihat melalui tombol log/dropdown riwayat di tiap baris tanggal laporan.
+
+### Implementasi yang Dilakukan
+1. **Migrasi Database PostgreSQL (`drizzle/0026_daily_report_audit_logs.sql`) & Drizzle Schema**:
+   - Dibuat tabel `daily_report_audit_logs` dengan kolom: `id`, `daily_report_id`, `assignment_id`, `actor_id`, `actor_name`, `actor_role`, `previous_value`, `new_value`, `previous_notes`, `new_notes`, `reason`, dan `created_at`.
+   - Indexing dan foreign key cascading delete ke `daily_reports`, `kpi_assignments`, dan `users`.
+   - Diterapkan langsung ke PostgreSQL VPS `db_hr_system` dan skema Drizzle di `src/db/schema.ts`.
+2. **Backend DAL & API Route**:
+   - `src/server/dal/assignments.ts`:
+     - Fungsi `toAuditLog` & penambahan relasi `auditLogs` di `listReportsInRange` serta `listReportsForAssignment` dengan batch query.
+     - Fungsi `updateDailyReport` diperbarui untuk mencatat aktor pengubah, nilai lama, nilai baru, dan alasan koreksi ke `daily_report_audit_logs`.
+     - Otomatis memanggil `recalcAssignmentTotals` agar total aktual, persentase capaian, dan performa langsung ter-recalc.
+   - `src/app/api/daily-reports/route.ts`:
+     - Method `PATCH` menerima parameter `reason` dan meneruskan profil aktor (`me.id`, `profile.name`, `profile.kpiRole`, `reason`) ke `updateDailyReport`.
+3. **Antarmuka UI DailyActivityFeed (`src/components/kpi/DailyActivityFeed.tsx`)**:
+   - Pemeriksaan peran: tombol "Edit" hanya dirender jika `userRole === 'executive' || userRole === 'developer'`.
+   - Modal Koreksi Laporan KPI: memuat ringkasan data staf & KPI, input angka baru, alasan koreksi (wajib), dan catatan laporan (opsional).
+   - Tombol Dropdown Riwayat: setiap baris laporan yang pernah diedit menampilkan tombol `Riwayat Update (N)` dengan ikon History.
+   - Expandable Timeline Riwayat: menampilkan siapa yang mengedit (nama & role), waktu perubahan, angka lama ➔ angka baru, catatan baru, dan alasan koreksi.
+
+### Hasil Verifikasi
+- `npm run verify:reportaudit`: 17/17 PASS.
+- `npm run verify`: 10/10 PASS.
+- `npm run verify:build`: 63/63 routes lolos (PASS).
+- Migrasi DB VPS: tabel `daily_report_audit_logs` terverifikasi aktif dengan 4 indeks dan 3 FK constraints.
+
 
 

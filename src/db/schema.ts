@@ -523,6 +523,37 @@ export const dailyReports = pgTable(
   }),
 );
 
+export const dailyReportAuditLogs = pgTable(
+  "daily_report_audit_logs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    dailyReportId: uuid("daily_report_id")
+      .notNull()
+      .references(() => dailyReports.id, { onDelete: "cascade" }),
+    assignmentId: uuid("assignment_id")
+      .notNull()
+      .references(() => kpiAssignments.id, { onDelete: "cascade" }),
+    actorId: varchar("actor_id", { length: 255 })
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    actorName: varchar("actor_name", { length: 255 }).notNull(),
+    actorRole: varchar("actor_role", { length: 50 }).notNull(),
+    previousValue: numeric("previous_value", { precision: 20, scale: 6 }).notNull(),
+    newValue: numeric("new_value", { precision: 20, scale: 6 }).notNull(),
+    previousNotes: text("previous_notes"),
+    newNotes: text("new_notes"),
+    reason: text("reason"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => ({
+    reportIdx: index("daily_report_audit_logs_report_idx").on(t.dailyReportId),
+    assignmentIdx: index("daily_report_audit_logs_assignment_idx").on(t.assignmentId),
+    createdIdx: index("daily_report_audit_logs_created_idx").on(t.createdAt),
+  }),
+);
+
 export const monthlyScores = pgTable(
   "monthly_scores",
   {

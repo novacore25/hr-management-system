@@ -1,24 +1,43 @@
 "use client";
 
 import { useMemo, useState, useEffect } from "react";
+import { useAuth } from "@/contexts/AuthContext";
 import { useAllUsers } from "@/hooks/useUsers";
 import { useDailyReportsInRange } from "@/hooks/useDailyReports";
 import { useDepartments } from "@/hooks/useDivisions";
-import { useKpis } from "@/hooks/useKpis";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
 import {
   cn,
   formatNumber,
   formatCurrency,
   formatPercentage,
   formatDateDisplay,
+  formatDateTimeDisplay,
   getBrandColor,
   cleanKpiTitle,
   todayISODate,
 } from "@/lib/utils";
-import { Calendar, MessageSquare, Search, Filter } from "lucide-react";
+import {
+  Calendar,
+  MessageSquare,
+  Search,
+  Pencil,
+  History,
+  ChevronDown,
+} from "lucide-react";
+import { toast } from "sonner";
+import { getKpiRole } from "@/types";
 import type { DailyReport, KPI } from "@/types";
 
 const typeLabel: Record<string, string> = {
@@ -70,6 +89,10 @@ function formatValue(value: number, unit: string): string {
 
 export function DailyActivityFeed() {
   const today = todayISODate();
+  const { user } = useAuth();
+  const userRole = user ? getKpiRole(user) : null;
+  const isExecutive = userRole === "executive" || userRole === "developer";
+
   const [preset, setPreset] = useState<PresetKey>("today");
   const [startDate, setStartDate] = useState(today);
   const [endDate, setEndDate] = useState(today);
@@ -77,33 +100,26 @@ export function DailyActivityFeed() {
   const [departmentFilter, setDepartmentFilter] = useState<string>("");
   const [onlyWithNotes, setOnlyWithNotes] = useState(false);
 
+  // State untuk dropdown audit log per baris
+  const [expandedLogs, setExpandedLogs] = useState<Set<string>>(new Set());
+
+  // State untuk modal edit laporan KPI (Executive)
+  const [editingReport, setEditingReport] = useState<DailyReport | null>(null);
+  const [editValue, setEditValue] = useState("");
+  const [editNotes, setEditNotes] = useState("");
+  const [editReason, setEditReason] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
+
   const { users } = useAllUsers();
   const { departments } = useDepartments();
 
-  /**
-   * `scope: "all"` — halaman ini memang feed aktivitas seluruh tim
-   * (`/dashboard/hr/activity`, `/dashboard/executive/activity`).
-   *
-   * formerly hook ini dipanggil tanpa scope, jadi server membatasi
-   * laporan ke user yang sedang login. Akibatnya HR hanya melihat
-   * laporannya sendiri, di halaman yang justru ada untuk melihat
-   * semua orang. Server menolak `scope=all` untuk role di bawah
-   * Executive, jadi parameter ini bukan celah.
-   */
-  const { reports, isLoading } = useDailyReportsInRange(startDate, endDate, {
+  const { reports, isLoading, refresh } = useDailyReportsInRange(startDate, endDate, {
     scope: "all",
   });
 
   const userMap = useMemo(() => Object.fromEntries(users.map((u) => [u.id, u])), [users]);
 
-  /**
-   * formerly `supabase.from("kpis").select("*, departments(name)")` per
-   * bulan dalam rentang. Dengan stub hasilnya selalu kosong, jadi
-   * setiap baris menampilkan **UUID KPI** di tempat judulnya.
-   *
-   * Sekarang dari `/api/kpis`. Hook ini hanya bisa satu bulan, jadi
-   * rentang yang melintasi bulan pecah dipecah per bulan.
-   */
   const months = useMemo(() => {
     const out: Array<{ year: number; month: number }> = [];
     const start = new Date(startDate + "T00:00:00");
@@ -160,19 +176,76 @@ export function DailyActivityFeed() {
     }
   }
 
+  function toggleLog(reportId: string) {
+    setExpandedLogs((prev) => {
+      const next = new Set(prev);
+      if (next.has(reportId)) next.delete(reportId);
+      else next.add(reportId);
+      return next;
+    });
+  }
+
+  function handleOpenEdit(report: DailyReport) {
+    setEditingReport(report);
+    setEditValue(String(report.actualValue));
+    setEditNotes(report.notes || "");
+    setEditReason("");
+    setSaveError("");
+  }
+
+  async function handleSaveEdit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingReport) return;
+    const num = Number(editValue);
+    if (!Number.isFinite(num) || num < 0) {
+      setSaveError("Nilai harus berupa angka valid dan tidak boleh negatif.");
+      return;
+    }
+    if (!editReason.trim()) {
+      setSaveError("Alasan perubahan / koreksi wajib diisi untuk riwayat audit.");
+      return;
+    }
+
+    setIsSaving(true);
+    setSaveError("");
+    try {
+      const res = await fetch("/api/daily-reports", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: editingReport.id,
+          value: num,
+          notes: editNotes.trim() || null,
+          reason: editReason.trim(),
+        }),
+      });
+
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.ok) {
+        setSaveError(json.error || "Gagal mengoreksi laporan KPI.");
+        return;
+      }
+
+      toast.success("Laporan KPI berhasil dikoreksi dan log tercatat.");
+      const updatedId = editingReport.id;
+      setEditingReport(null);
+      // Buka otomatis dropdown log agar pengguna langsung melihat entri barunya
+      setExpandedLogs((prev) => new Set(prev).add(updatedId));
+      if (refresh) await refresh();
+    } catch (err) {
+      console.error("Gagal edit laporan harian", err);
+      setSaveError("Terjadi kesalahan jaringan.");
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
   const filteredReports = useMemo(() => {
     let list = reports;
 
-    // formerly `departmentFilter` tidak pernah dipakai di mana pun —
-    // dropdownnya ada, state-nya berubah, tapi hasil filternya tetap sama.
-    // User memilih divisi, tidak ada yang berubah, dan tidak ada yang
-    // memberitahu.
     if (departmentFilter) {
       list = list.filter((r) => {
         const user = userMap[r.userId];
-        // Divisi bisa datang dari user (`department`) atau dari KPI-nya.
-        // Yang membedakannya penting: seorang staf tanpa divisi tapi KPI-nya
-        // berdivisi tetap harus muncul di filter divisi itu.
         return (
           (user?.department ?? "") === departmentFilter ||
           (kpiMap[r.kpiId]?.department ?? "") === departmentFilter
@@ -302,42 +375,118 @@ export function DailyActivityFeed() {
                   {formatDateDisplay(date)} · {dateReports.length} laporan
                 </span>
               </div>
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 {dateReports.map((r) => {
                   const u = userMap[r.userId];
                   const kpi = kpiMap[r.kpiId];
+                  const hasAuditLogs = !!(r.auditLogs && r.auditLogs.length > 0);
+                  const isLogExpanded = expandedLogs.has(r.id);
+
                   return (
-                    <div key={r.id} className="rounded-lg border border-border bg-card px-3 py-2.5 flex items-start justify-between gap-3">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-sm font-medium">{u?.name ?? r.userId}</span>
-                          <span className="text-xs text-muted-foreground">{u?.department ?? "—"}</span>
-                        </div>
-                        <div className="flex items-center gap-1.5 flex-wrap my-1">
-                          {kpi?.type && (
-                            <span className={cn("text-[10px] px-1.5 py-0.5 rounded font-medium", typeColor[kpi.type])}>
-                              {typeLabel[kpi.type] || kpi.type}
+                    <div key={r.id} className="rounded-lg border border-border bg-card px-3.5 py-3 transition-colors hover:border-border/80">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-sm font-semibold text-foreground">{u?.name ?? r.userId}</span>
+                            <span className="text-xs text-muted-foreground">{u?.department ?? "—"}</span>
+                          </div>
+                          <div className="flex items-center gap-1.5 flex-wrap my-1.5">
+                            {kpi?.type && (
+                              <span className={cn("text-[10px] px-1.5 py-0.5 rounded font-medium", typeColor[kpi.type])}>
+                                {typeLabel[kpi.type] || kpi.type}
+                              </span>
+                            )}
+                            <span className={cn("text-[10px] px-1.5 py-0.5 rounded border font-semibold", getBrandColor(kpi?.brand))}>
+                              {kpi?.brand || "Umum"}
                             </span>
+                            <span className="text-xs text-muted-foreground font-medium truncate">
+                              {cleanKpiTitle(kpi?.title) || r.kpiId}
+                            </span>
+                          </div>
+                          {r.notes && (
+                            <p className="text-xs text-foreground/80 mt-1 flex items-start gap-1">
+                              <MessageSquare className="h-3 w-3 mt-0.5 shrink-0 text-muted-foreground" />
+                              <span>{r.notes}</span>
+                            </p>
                           )}
-                          <span className={cn("text-[10px] px-1.5 py-0.5 rounded border font-semibold", getBrandColor(kpi?.brand))}>
-                            {kpi?.brand || "Umum"}
-                          </span>
-                          <span className="text-xs text-muted-foreground font-medium truncate">
-                            {cleanKpiTitle(kpi?.title) || r.kpiId}
-                          </span>
                         </div>
-                        {r.notes && (
-                          <p className="text-xs text-foreground/70 mt-1 flex items-start gap-1">
-                            <MessageSquare className="h-3 w-3 mt-0.5 shrink-0 text-muted-foreground" />
-                            {r.notes}
+
+                        {/* Nilai & Tombol Edit khusus Executive */}
+                        <div className="flex flex-col items-end gap-1.5 shrink-0">
+                          <p className="text-base font-bold tabular-nums text-foreground">
+                            {formatValue(r.actualValue, kpi?.unit ?? "number")}
                           </p>
-                        )}
+                          {isExecutive && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleOpenEdit(r)}
+                              className="h-7 px-2.5 text-xs gap-1 border-border text-muted-foreground hover:text-foreground hover:bg-muted"
+                              title="Koreksi laporan harian KPI ini"
+                            >
+                              <Pencil className="h-3 w-3 text-muted-foreground" />
+                              <span>Edit</span>
+                            </Button>
+                          )}
+                        </div>
                       </div>
-                      <div className="text-right shrink-0">
-                        <p className="text-sm font-semibold tabular-nums">
-                          {formatValue(r.actualValue, kpi?.unit ?? "number")}
-                        </p>
-                      </div>
+
+                      {/* Dropdown Riwayat Update jika pernah diedit */}
+                      {hasAuditLogs && (
+                        <div className="mt-2.5 pt-2 border-t border-dashed border-border/70">
+                          <button
+                            type="button"
+                            onClick={() => toggleLog(r.id)}
+                            className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-amber-700 bg-amber-50 hover:bg-amber-100/80 border border-amber-200/90 px-2 py-0.5 rounded transition-colors"
+                          >
+                            <History className="h-3 w-3 text-amber-600" />
+                            <span>Riwayat Update ({r.auditLogs!.length})</span>
+                            <ChevronDown className={cn("h-3 w-3 transition-transform duration-200", isLogExpanded && "rotate-180")} />
+                          </button>
+
+                          {isLogExpanded && (
+                            <div className="mt-2.5 space-y-2">
+                              <div className="space-y-1.5 pl-2.5 border-l-2 border-amber-400">
+                                {r.auditLogs!.map((log) => (
+                                  <div key={log.id} className="text-xs bg-muted/40 border border-border/60 rounded-md p-2.5 space-y-1.5">
+                                    <div className="flex items-center justify-between text-[11px]">
+                                      <div className="flex items-center gap-1.5 flex-wrap">
+                                        <span className="font-semibold text-foreground">{log.actorName}</span>
+                                        <span className="text-[10px] font-bold uppercase px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 border border-amber-200">
+                                          {log.actorRole}
+                                        </span>
+                                      </div>
+                                      <span className="text-muted-foreground text-[10px]">{formatDateTimeDisplay(log.createdAt)}</span>
+                                    </div>
+                                    <div className="flex items-center gap-2 text-xs">
+                                      <span className="text-muted-foreground">Nilai:</span>
+                                      <span className="line-through text-red-500 font-mono">
+                                        {formatValue(log.previousValue, kpi?.unit ?? "number")}
+                                      </span>
+                                      <span className="text-muted-foreground">➔</span>
+                                      <span className="font-bold text-emerald-600 font-mono">
+                                        {formatValue(log.newValue, kpi?.unit ?? "number")}
+                                      </span>
+                                    </div>
+                                    {log.reason && (
+                                      <p className="text-[11px] text-foreground/80 bg-background/80 rounded px-2 py-1 border border-border/50">
+                                        <span className="font-semibold text-muted-foreground mr-1">Alasan:</span>
+                                        "{log.reason}"
+                                      </p>
+                                    )}
+                                    {log.newNotes !== log.previousNotes && (
+                                      <p className="text-[11px] text-muted-foreground">
+                                        <span className="font-medium">Catatan baru:</span> "{log.newNotes || "-"}"
+                                      </p>
+                                    )}
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   );
                 })}
@@ -346,6 +495,123 @@ export function DailyActivityFeed() {
           ))}
         </div>
       )}
+
+      {/* Modal Koreksi Laporan KPI untuk Executive */}
+      <Dialog open={!!editingReport} onOpenChange={(open) => !open && setEditingReport(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base font-bold">
+              <Pencil className="h-4 w-4 text-primary" />
+              Koreksi Laporan KPI (Executive)
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              Perubahan nilai akan langsung memperbarui total capaian KPI staf dan otomatis tercatat ke riwayat audit.
+            </DialogDescription>
+          </DialogHeader>
+
+          {editingReport && (
+            <form onSubmit={handleSaveEdit} className="space-y-4 pt-1">
+              <div className="rounded-lg bg-muted/50 border border-border/80 p-3 space-y-1.5 text-xs">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Karyawan:</span>
+                  <span className="font-semibold text-foreground">
+                    {userMap[editingReport.userId]?.name ?? editingReport.userId}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Divisi:</span>
+                  <span>{userMap[editingReport.userId]?.department ?? "—"}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Tanggal:</span>
+                  <span className="font-medium">{formatDateDisplay(editingReport.date)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Indikator KPI:</span>
+                  <span className="font-medium text-right max-w-[200px] truncate">
+                    {cleanKpiTitle(kpiMap[editingReport.kpiId]?.title) || editingReport.kpiId}
+                  </span>
+                </div>
+              </div>
+
+              {saveError && (
+                <div className="rounded-md bg-destructive/10 border border-destructive/20 p-2.5 text-xs text-destructive">
+                  {saveError}
+                </div>
+              )}
+
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-val" className="text-xs font-semibold">
+                  Nilai Aktual Baru <span className="text-destructive">*</span>
+                </Label>
+                <Input
+                  id="edit-val"
+                  type="number"
+                  step="any"
+                  min="0"
+                  value={editValue}
+                  onChange={(e) => setEditValue(e.target.value)}
+                  placeholder="Masukkan angka aktual baru..."
+                  required
+                  className="h-9"
+                  autoFocus
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-reason" className="text-xs font-semibold">
+                  Alasan Perubahan / Koreksi <span className="text-destructive">*</span>
+                </Label>
+                <Input
+                  id="edit-reason"
+                  type="text"
+                  value={editReason}
+                  onChange={(e) => setEditReason(e.target.value)}
+                  placeholder="Contoh: Koreksi rekapan manual tanggal 27 Nov"
+                  required
+                  className="h-9 text-xs"
+                />
+                <p className="text-[10px] text-muted-foreground">
+                  Alasan ini akan tersimpan permanen di riwayat update untuk transparansi audit.
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-notes" className="text-xs font-semibold">
+                  Catatan Laporan (Opsional)
+                </Label>
+                <Textarea
+                  id="edit-notes"
+                  value={editNotes}
+                  onChange={(e) => setEditNotes(e.target.value)}
+                  placeholder="Keterangan tambahan laporan..."
+                  rows={2}
+                  className="text-xs"
+                />
+              </div>
+
+              <DialogFooter className="gap-2 sm:gap-0 pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setEditingReport(null)}
+                  disabled={isSaving}
+                  className="h-8 text-xs"
+                >
+                  Batal
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={isSaving}
+                  className="h-8 text-xs font-semibold"
+                >
+                  {isSaving ? "Menyimpan..." : "Simpan Perubahan"}
+                </Button>
+              </DialogFooter>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

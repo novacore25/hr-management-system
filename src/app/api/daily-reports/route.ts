@@ -305,7 +305,7 @@ export async function POST(request: Request) {
 export async function PATCH(request: Request) {
   return withAuth(async () => {
     const me = await requireUser();
-    const { id, value, notes } = await request.json();
+    const { id, value, notes, reason } = await request.json();
 
     if (!id || value === undefined) {
       return Response.json(
@@ -326,8 +326,10 @@ export async function PATCH(request: Request) {
     const { findAssignmentById } = await import("@/server/dal/assignments");
     const assignment = await findAssignmentById(report.assignmentId);
 
-    if (report.userId !== me.id) {
-      const profile = await requireProfile();
+    const profile = await requireProfile();
+    const isOwner = report.userId === me.id;
+
+    if (!isOwner) {
       if (!["hr", "executive", "developer"].includes(profile.kpiRole)) {
         return Response.json(
           { ok: false, error: "Anda hanya bisa mengoreksi laporan sendiri." },
@@ -355,7 +357,12 @@ export async function PATCH(request: Request) {
       throw new ValidationError("Nilai harus angka dan tidak boleh negatif.");
     }
 
-    await updateDailyReport(String(id), num, notes ?? null);
+    await updateDailyReport(String(id), num, notes ?? null, {
+      id: me.id,
+      name: profile.name || me.name || "Pengguna",
+      role: profile.kpiRole,
+      reason: reason ?? (isOwner ? "Update mandiri oleh staf" : `Koreksi oleh ${profile.kpiRole === "executive" ? "Executive" : profile.kpiRole.toUpperCase()}`),
+    });
     return { ok: true };
   });
 }

@@ -148,6 +148,21 @@ export interface KpiAssignment {
 
 // ─── Daily Report ─────────────────────────────────────────────────────────────
 
+export interface DailyReportAuditLog {
+  id: string;
+  dailyReportId: string;
+  assignmentId: string;
+  actorId: string;
+  actorName: string;
+  actorRole: string;
+  previousValue: number;
+  newValue: number;
+  previousNotes?: string | null;
+  newNotes?: string | null;
+  reason?: string | null;
+  createdAt: string;
+}
+
 export interface DailyReport {
   id: string;
   assignmentId: string;
@@ -161,6 +176,7 @@ export interface DailyReport {
   originalDate?: string | null;
   createdAt: string;
   updatedAt: string;
+  auditLogs?: DailyReportAuditLog[];
 }
 
 // ─── KPI History ──────────────────────────────────────────────────────────────

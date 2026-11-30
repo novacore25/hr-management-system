@@ -145,6 +145,23 @@ export function formatDateDisplay(isoDate: string | null | undefined): string {
   }
 }
 
+export function formatDateTimeDisplay(isoDate: string | null | undefined): string {
+  if (!isoDate) return "-";
+  try {
+    const d = new Date(isoDate);
+    if (isNaN(d.getTime())) return String(isoDate);
+    return new Intl.DateTimeFormat("id-ID", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(d);
+  } catch {
+    return String(isoDate);
+  }
+}
+
 const INDONESIAN_MONTHS = [
   "Januari",
   "Februari",

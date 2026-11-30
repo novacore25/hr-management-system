@@ -7,6 +7,7 @@ import {
   users,
   departments,
   dailyReports,
+  dailyReportAuditLogs,
   monthlyScores,
   kpiHistories,
   kpiSettings,
@@ -963,8 +964,29 @@ function elapsedWorkingDays(
 }
 
 type DailyReportRow = typeof dailyReports.$inferSelect;
+type DailyReportAuditLogRow = typeof dailyReportAuditLogs.$inferSelect;
 
-function toReport(row: DailyReportRow) {
+function toAuditLog(row: DailyReportAuditLogRow) {
+  return {
+    id: row.id,
+    dailyReportId: row.dailyReportId,
+    assignmentId: row.assignmentId,
+    actorId: row.actorId,
+    actorName: row.actorName,
+    actorRole: row.actorRole,
+    previousValue: Number(row.previousValue),
+    newValue: Number(row.newValue),
+    previousNotes: row.previousNotes ?? null,
+    newNotes: row.newNotes ?? null,
+    reason: row.reason ?? null,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+function toReport(
+  row: DailyReportRow,
+  auditLogs: DailyReportAuditLogRow[] = [],
+) {
   return {
     id: row.id,
     assignmentId: row.assignmentId,
@@ -979,6 +1001,7 @@ function toReport(row: DailyReportRow) {
     originalDate: row.originalDate ? String(row.originalDate) : null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
+    auditLogs: auditLogs.map(toAuditLog),
   };
 }
 
@@ -998,7 +1021,23 @@ export async function listReportsForAssignment(
     )
     .orderBy(desc(dailyReports.date));
 
-  return rows.map(toReport);
+  if (rows.length === 0) return [];
+
+  const reportIds = rows.map((r) => r.id);
+  const auditRows = await db
+    .select()
+    .from(dailyReportAuditLogs)
+    .where(inArray(dailyReportAuditLogs.dailyReportId, reportIds))
+    .orderBy(desc(dailyReportAuditLogs.createdAt));
+
+  const logsByReport = new Map<string, DailyReportAuditLogRow[]>();
+  for (const log of auditRows) {
+    const list = logsByReport.get(log.dailyReportId) ?? [];
+    list.push(log);
+    logsByReport.set(log.dailyReportId, list);
+  }
+
+  return rows.map((r) => toReport(r, logsByReport.get(r.id) ?? []));
 }
 
 /** Laporan dalam rentang tanggal (opsional filter user/assignment). */
@@ -1023,7 +1062,23 @@ export async function listReportsInRange(
     .where(and(...conds))
     .orderBy(desc(dailyReports.date));
 
-  return rows.map(toReport);
+  if (rows.length === 0) return [];
+
+  const reportIds = rows.map((r) => r.id);
+  const auditRows = await db
+    .select()
+    .from(dailyReportAuditLogs)
+    .where(inArray(dailyReportAuditLogs.dailyReportId, reportIds))
+    .orderBy(desc(dailyReportAuditLogs.createdAt));
+
+  const logsByReport = new Map<string, DailyReportAuditLogRow[]>();
+  for (const log of auditRows) {
+    const list = logsByReport.get(log.dailyReportId) ?? [];
+    list.push(log);
+    logsByReport.set(log.dailyReportId, list);
+  }
+
+  return rows.map((r) => toReport(r, logsByReport.get(r.id) ?? []));
 }
 
 /**
@@ -1096,9 +1151,20 @@ export async function updateDailyReport(
   id: string,
   value: number,
   notes: string | null,
+  actor?: {
+    id: string;
+    name: string;
+    role: string;
+    reason?: string | null;
+  },
 ): Promise<void> {
   const [before] = await db
-    .select({ assignmentId: dailyReports.assignmentId })
+    .select({
+      id: dailyReports.id,
+      assignmentId: dailyReports.assignmentId,
+      value: dailyReports.value,
+      notes: dailyReports.notes,
+    })
     .from(dailyReports)
     .where(eq(dailyReports.id, id))
     .limit(1);
@@ -1109,6 +1175,22 @@ export async function updateDailyReport(
     .update(dailyReports)
     .set({ value: String(value), notes, updatedAt: new Date() })
     .where(eq(dailyReports.id, id));
+
+  if (actor) {
+    await db.insert(dailyReportAuditLogs).values({
+      dailyReportId: id,
+      assignmentId: before.assignmentId,
+      actorId: actor.id,
+      actorName: actor.name,
+      actorRole: actor.role,
+      previousValue: before.value,
+      newValue: String(value),
+      previousNotes: before.notes,
+      newNotes: notes,
+      reason: actor.reason ?? null,
+      createdAt: new Date(),
+    });
+  }
 
   await recalcAssignmentTotals(before.assignmentId);
 }
