@@ -118,5 +118,26 @@ assert(
     feedTs.includes("Nilai Aktual Baru"),
 );
 
+// 6. Antarmuka DailyReportsViewer.tsx (Overview KPI)
+console.log("\n6. Antarmuka UI DailyReportsViewer.tsx (Overview KPI)");
+const viewerTs = readFileSync("src/components/kpi/DailyReportsViewer.tsx", "utf8");
+assert(
+  "DailyReportsViewer memeriksa peran isExecutive",
+  viewerTs.includes("const isExecutive = userRole === \"executive\" || userRole === \"developer\";"),
+);
+assert(
+  "DailyReportsViewer memiliki tombol Edit ikon Pencil untuk Executive",
+  viewerTs.includes("{isExecutive && (") && viewerTs.includes("<Pencil className=\"h-3 w-3\" />"),
+);
+assert(
+  "DailyReportsViewer TIDAK menampilkan dropdown riwayat (riwayat terpusat di Activity)",
+  !viewerTs.includes("Riwayat Update (") && !viewerTs.includes("<History"),
+);
+assert(
+  "DailyReportsViewer memiliki Modal Koreksi Laporan KPI dengan validasi alasan",
+  viewerTs.includes("Koreksi Laporan KPI (Executive)") &&
+    viewerTs.includes("Alasan Perubahan / Koreksi"),
+);
+
 console.log(`\n=== HASIL: ${pass} pass, ${fail} fail ===`);
 if (fail > 0) process.exit(1);

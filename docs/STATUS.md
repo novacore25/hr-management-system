@@ -2792,14 +2792,12 @@ Ketika staf ingin melakukan update, pengisian, atau pengubahan pada KPI yang tel
      - Otomatis memanggil `recalcAssignmentTotals` agar total aktual, persentase capaian, dan performa langsung ter-recalc.
    - `src/app/api/daily-reports/route.ts`:
      - Method `PATCH` menerima parameter `reason` dan meneruskan profil aktor (`me.id`, `profile.name`, `profile.kpiRole`, `reason`) ke `updateDailyReport`.
-3. **Antarmuka UI DailyActivityFeed (`src/components/kpi/DailyActivityFeed.tsx`)**:
-   - Pemeriksaan peran: tombol "Edit" hanya dirender jika `userRole === 'executive' || userRole === 'developer'`.
-   - Modal Koreksi Laporan KPI: memuat ringkasan data staf & KPI, input angka baru, alasan koreksi (wajib), dan catatan laporan (opsional).
-   - Tombol Dropdown Riwayat: setiap baris laporan yang pernah diedit menampilkan tombol `Riwayat Update (N)` dengan ikon History.
-   - Expandable Timeline Riwayat: menampilkan siapa yang mengedit (nama & role), waktu perubahan, angka lama ➔ angka baru, catatan baru, dan alasan koreksi.
+3. **Antarmuka UI DailyActivityFeed & DailyReportsViewer**:
+   - Di `DailyActivityFeed.tsx` (`/dashboard/executive/activity`): Tombol "Edit" khusus Executive, modal input koreksi, dan dropdown riwayat update dengan rincian perubahan.
+   - Di `DailyReportsViewer.tsx` (`/dashboard/executive/overview`): Rincian harian tanggal KPI Result dan Activity kini juga memiliki tombol edit (ikon pensil) khusus Executive, sehingga angka tanggal dapat diedit langsung dari Overview. Tampilan riwayat/audit log sengaja tidak ditampilkan di Overview agar tetap bersih dan ringkas, melainkan terpusat di halaman Aktivitas Harian.
 
 ### Hasil Verifikasi
-- `npm run verify:reportaudit`: 17/17 PASS.
+- `npm run verify:reportaudit`: 21/21 PASS.
 - `npm run verify`: 10/10 PASS.
 - `npm run verify:build`: 63/63 routes lolos (PASS).
 - Migrasi DB VPS: tabel `daily_report_audit_logs` terverifikasi aktif dengan 4 indeks dan 3 FK constraints.
@@ -2995,14 +2993,12 @@ Ketika staf ingin melakukan update, pengisian, atau pengubahan pada KPI yang tel
      - Otomatis memanggil `recalcAssignmentTotals` agar total aktual, persentase capaian, dan performa langsung ter-recalc.
    - `src/app/api/daily-reports/route.ts`:
      - Method `PATCH` menerima parameter `reason` dan meneruskan profil aktor (`me.id`, `profile.name`, `profile.kpiRole`, `reason`) ke `updateDailyReport`.
-3. **Antarmuka UI DailyActivityFeed (`src/components/kpi/DailyActivityFeed.tsx`)**:
-   - Pemeriksaan peran: tombol "Edit" hanya dirender jika `userRole === 'executive' || userRole === 'developer'`.
-   - Modal Koreksi Laporan KPI: memuat ringkasan data staf & KPI, input angka baru, alasan koreksi (wajib), dan catatan laporan (opsional).
-   - Tombol Dropdown Riwayat: setiap baris laporan yang pernah diedit menampilkan tombol `Riwayat Update (N)` dengan ikon History.
-   - Expandable Timeline Riwayat: menampilkan siapa yang mengedit (nama & role), waktu perubahan, angka lama ➔ angka baru, catatan baru, dan alasan koreksi.
+3. **Antarmuka UI DailyActivityFeed & DailyReportsViewer**:
+   - Di `DailyActivityFeed.tsx` (`/dashboard/executive/activity`): Tombol "Edit" khusus Executive, modal input koreksi, dan dropdown riwayat update dengan rincian perubahan.
+   - Di `DailyReportsViewer.tsx` (`/dashboard/executive/overview`): Rincian harian tanggal KPI Result dan Activity kini juga memiliki tombol edit (ikon pensil) khusus Executive, sehingga angka tanggal dapat diedit langsung dari Overview. Tampilan riwayat/audit log sengaja tidak ditampilkan di Overview agar tetap bersih dan ringkas, melainkan terpusat di halaman Aktivitas Harian.
 
 ### Hasil Verifikasi
-- `npm run verify:reportaudit`: 17/17 PASS.
+- `npm run verify:reportaudit`: 21/21 PASS.
 - `npm run verify`: 10/10 PASS.
 - `npm run verify:build`: 63/63 routes lolos (PASS).
 - Migrasi DB VPS: tabel `daily_report_audit_logs` terverifikasi aktif dengan 4 indeks dan 3 FK constraints.

@@ -12,6 +12,7 @@ import {
   getPerformanceCategory,
   getBrandColor,
   getLiveWorkingDaysRemaining,
+  cleanKpiTitle,
 } from "@/lib/utils";
 import { Progress } from "@/components/ui/progress";
 import { PerformanceBadge } from "@/components/ui/badge";
@@ -344,6 +345,8 @@ export function ExpandableStaffGrid({
                               currentYear={a.year}
                               currentMonth={a.month}
                               unit={unit}
+                              kpiTitle={cleanKpiTitle(kpi?.title) || undefined}
+                              userName={u.name}
                             />
                           )}
                         </div>

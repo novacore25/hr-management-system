@@ -1,10 +1,31 @@
 "use client";
 
-import { useCallback, useMemo } from "react";
-import { MessageSquare } from "lucide-react";
+import { useCallback, useMemo, useState } from "react";
+import { MessageSquare, Pencil } from "lucide-react";
+import { useAuth } from "@/contexts/AuthContext";
 import { useApiQuery } from "@/hooks/useApi";
 import { withQuery } from "@/lib/api-client";
-import { cn, formatDateDisplay, formatNumber, formatPercentage, formatCurrency } from "@/lib/utils";
+import {
+  cn,
+  formatDateDisplay,
+  formatNumber,
+  formatPercentage,
+  formatCurrency,
+} from "@/lib/utils";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { toast } from "sonner";
+import { getKpiRole } from "@/types";
 import type { Period } from "@/components/kpi/PeriodPicker";
 import type { DailyReport } from "@/types";
 
@@ -43,6 +64,8 @@ interface DailyReportsViewerProps {
   currentYear: number;
   currentMonth: number;
   unit: string;
+  kpiTitle?: string;
+  userName?: string;
 }
 
 export function DailyReportsViewer({
@@ -51,7 +74,13 @@ export function DailyReportsViewer({
   currentYear,
   currentMonth,
   unit,
+  kpiTitle,
+  userName,
 }: DailyReportsViewerProps) {
+  const { user } = useAuth();
+  const userRole = user ? getKpiRole(user) : null;
+  const isExecutive = userRole === "executive" || userRole === "developer";
+
   const today = todayISODate();
 
   const rangeStart =
@@ -60,19 +89,7 @@ export function DailyReportsViewer({
   const rangeEnd =
     period.type === "range" ? period.end : today < monthEnd ? today : monthEnd;
 
-  /**
-   * formerly `supabase.from("daily_reports").select(...)` plus a
-   * `postgres_changes` subscription per assignment.
-   *
-   * The subscription is replaced by the 30-second polling in
-   * `useApiQuery` (see AGENTS.md, the Supabase Realtime replacement).
-   *
-   * The owner of the report is decided from the assignment in the
-   * server — not from a `userId` in the query string. So HR and Head
-   * can open staff reports without this component having to claim to
-   * be anyone.
-   */
-  const { data, isLoading } = useApiQuery<{ reports: DailyReport[] }>(
+  const { data, isLoading, refetch } = useApiQuery<{ reports: DailyReport[] }>(
     useCallback(
       () =>
         withQuery("/api/daily-reports", {
@@ -90,6 +107,66 @@ export function DailyReportsViewer({
       [...(data?.reports ?? [])].sort((a, b) => (a.date < b.date ? 1 : -1)),
     [data],
   );
+
+  // State modal koreksi laporan untuk Executive
+  const [editingReport, setEditingReport] = useState<DailyReport | null>(null);
+  const [editValue, setEditValue] = useState("");
+  const [editNotes, setEditNotes] = useState("");
+  const [editReason, setEditReason] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
+
+  function handleOpenEdit(r: DailyReport) {
+    setEditingReport(r);
+    setEditValue(String(r.actualValue));
+    setEditNotes(r.notes || "");
+    setEditReason("");
+    setSaveError("");
+  }
+
+  async function handleSaveEdit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingReport) return;
+    const num = Number(editValue);
+    if (!Number.isFinite(num) || num < 0) {
+      setSaveError("Nilai harus berupa angka valid dan tidak boleh negatif.");
+      return;
+    }
+    if (!editReason.trim()) {
+      setSaveError("Alasan perubahan / koreksi wajib diisi.");
+      return;
+    }
+
+    setIsSaving(true);
+    setSaveError("");
+    try {
+      const res = await fetch("/api/daily-reports", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: editingReport.id,
+          value: num,
+          notes: editNotes.trim() || null,
+          reason: editReason.trim(),
+        }),
+      });
+
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.ok) {
+        setSaveError(json.error || "Gagal mengoreksi laporan KPI.");
+        return;
+      }
+
+      toast.success("Laporan KPI berhasil dikoreksi dan log audit tercatat.");
+      setEditingReport(null);
+      if (refetch) await refetch();
+    } catch (err) {
+      console.error("Gagal edit laporan harian", err);
+      setSaveError("Terjadi kesalahan jaringan.");
+    } finally {
+      setIsSaving(false);
+    }
+  }
 
   return (
     <>
@@ -114,15 +191,29 @@ export function DailyReportsViewer({
           {reports.map((r) => {
             const isPositive = r.actualValue > 0;
             return (
-              <div key={r.id} className="relative">
+              <div key={r.id} className="relative group">
                 <div className="absolute -left-[17px] top-1.5 h-2 w-2 rounded-full bg-slate-300 ring-2 ring-white" />
-                <div className="flex items-center gap-2 mb-1">
-                  <span className="text-[10px] font-medium bg-white border border-slate-200 text-slate-500 px-1.5 py-0.5 rounded shadow-sm">
-                    {formatDateDisplay(r.date)}
-                  </span>
-                  <span className={cn("text-[11px] font-bold", isPositive ? "text-teal-600" : "text-slate-400")}>
-                    {isPositive ? "+" : ""}{formatValue(r.actualValue, unit)}
-                  </span>
+                <div className="flex items-center justify-between mb-1">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] font-medium bg-white border border-slate-200 text-slate-500 px-1.5 py-0.5 rounded shadow-sm">
+                      {formatDateDisplay(r.date)}
+                    </span>
+                    <span className={cn("text-[11px] font-bold", isPositive ? "text-teal-600" : "text-slate-400")}>
+                      {isPositive ? "+" : ""}{formatValue(r.actualValue, unit)}
+                    </span>
+                  </div>
+                  {isExecutive && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleOpenEdit(r)}
+                      className="h-6 w-6 p-0 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded"
+                      title="Koreksi angka tanggal ini"
+                    >
+                      <Pencil className="h-3 w-3" />
+                    </Button>
+                  )}
                 </div>
                 {r.notes && r.notes.trim().length > 0 && (
                   <div className="mt-1 relative">
@@ -137,6 +228,119 @@ export function DailyReportsViewer({
           })}
         </div>
       )}
+
+      {/* Modal Koreksi Laporan KPI untuk Executive */}
+      <Dialog open={!!editingReport} onOpenChange={(open) => !open && setEditingReport(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base font-bold">
+              <Pencil className="h-4 w-4 text-primary" />
+              Koreksi Laporan KPI (Executive)
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              Perubahan nilai akan langsung memperbarui capaian KPI staf dan otomatis tercatat ke riwayat audit.
+            </DialogDescription>
+          </DialogHeader>
+
+          {editingReport && (
+            <form onSubmit={handleSaveEdit} className="space-y-4 pt-1">
+              <div className="rounded-lg bg-muted/50 border border-border/80 p-3 space-y-1.5 text-xs">
+                {userName && (
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Karyawan:</span>
+                    <span className="font-semibold text-foreground">{userName}</span>
+                  </div>
+                )}
+                {kpiTitle && (
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Indikator KPI:</span>
+                    <span className="font-medium text-right max-w-[200px] truncate">{kpiTitle}</span>
+                  </div>
+                )}
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Tanggal:</span>
+                  <span className="font-medium">{formatDateDisplay(editingReport.date)}</span>
+                </div>
+              </div>
+
+              {saveError && (
+                <div className="rounded-md bg-destructive/10 border border-destructive/20 p-2.5 text-xs text-destructive">
+                  {saveError}
+                </div>
+              )}
+
+              <div className="space-y-1.5">
+                <Label htmlFor="rv-val" className="text-xs font-semibold">
+                  Nilai Aktual Baru <span className="text-destructive">*</span>
+                </Label>
+                <Input
+                  id="rv-val"
+                  type="number"
+                  step="any"
+                  min="0"
+                  value={editValue}
+                  onChange={(e) => setEditValue(e.target.value)}
+                  placeholder="Masukkan angka aktual baru..."
+                  required
+                  className="h-9"
+                  autoFocus
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="rv-reason" className="text-xs font-semibold">
+                  Alasan Perubahan / Koreksi <span className="text-destructive">*</span>
+                </Label>
+                <Input
+                  id="rv-reason"
+                  type="text"
+                  value={editReason}
+                  onChange={(e) => setEditReason(e.target.value)}
+                  placeholder="Contoh: Koreksi rekapan manual tanggal 27 Nov"
+                  required
+                  className="h-9 text-xs"
+                />
+                <p className="text-[10px] text-muted-foreground">
+                  Alasan akan tersimpan permanen di riwayat audit untuk transparansi.
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="rv-notes" className="text-xs font-semibold">
+                  Catatan Laporan (Opsional)
+                </Label>
+                <Textarea
+                  id="rv-notes"
+                  value={editNotes}
+                  onChange={(e) => setEditNotes(e.target.value)}
+                  placeholder="Keterangan tambahan laporan..."
+                  rows={2}
+                  className="text-xs"
+                />
+              </div>
+
+              <DialogFooter className="gap-2 sm:gap-0 pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setEditingReport(null)}
+                  disabled={isSaving}
+                  className="h-8 text-xs"
+                >
+                  Batal
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={isSaving}
+                  className="h-8 text-xs font-semibold"
+                >
+                  {isSaving ? "Menyimpan..." : "Simpan Perubahan"}
+                </Button>
+              </DialogFooter>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
