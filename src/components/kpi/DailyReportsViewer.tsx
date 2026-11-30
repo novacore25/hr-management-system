@@ -132,10 +132,6 @@ export function DailyReportsViewer({
       setSaveError("Nilai harus berupa angka valid dan tidak boleh negatif.");
       return;
     }
-    if (!editReason.trim()) {
-      setSaveError("Alasan perubahan / koreksi wajib diisi.");
-      return;
-    }
 
     setIsSaving(true);
     setSaveError("");
@@ -147,7 +143,7 @@ export function DailyReportsViewer({
           id: editingReport.id,
           value: num,
           notes: editNotes.trim() || null,
-          reason: editReason.trim(),
+          reason: editReason.trim() || null,
         }),
       });
 
@@ -289,19 +285,18 @@ export function DailyReportsViewer({
 
               <div className="space-y-1.5">
                 <Label htmlFor="rv-reason" className="text-xs font-semibold">
-                  Alasan Perubahan / Koreksi <span className="text-destructive">*</span>
+                  Alasan Perubahan / Koreksi (Opsional)
                 </Label>
                 <Input
                   id="rv-reason"
                   type="text"
                   value={editReason}
                   onChange={(e) => setEditReason(e.target.value)}
-                  placeholder="Contoh: Koreksi rekapan manual tanggal 27 Nov"
-                  required
+                  placeholder="Opsional: Keterangan alasan koreksi jika ada..."
                   className="h-9 text-xs"
                 />
                 <p className="text-[10px] text-muted-foreground">
-                  Alasan akan tersimpan permanen di riwayat audit untuk transparansi.
+                  Boleh dikosongkan. Jika diisi, akan tersimpan di riwayat update.
                 </p>
               </div>
 

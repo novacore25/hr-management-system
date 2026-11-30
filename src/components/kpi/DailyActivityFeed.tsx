@@ -208,10 +208,6 @@ export function DailyActivityFeed() {
       setSaveError("Nilai harus berupa angka valid dan tidak boleh negatif.");
       return;
     }
-    if (!editReason.trim()) {
-      setSaveError("Alasan perubahan / koreksi wajib diisi untuk riwayat audit.");
-      return;
-    }
 
     setIsSaving(true);
     setSaveError("");
@@ -223,7 +219,7 @@ export function DailyActivityFeed() {
           id: editingReport.id,
           value: num,
           notes: editNotes.trim() || null,
-          reason: editReason.trim(),
+          reason: editReason.trim() || null,
         }),
       });
 
@@ -632,19 +628,18 @@ export function DailyActivityFeed() {
 
               <div className="space-y-1.5">
                 <Label htmlFor="edit-reason" className="text-xs font-semibold">
-                  Alasan Perubahan / Koreksi <span className="text-destructive">*</span>
+                  Alasan Perubahan / Koreksi (Opsional)
                 </Label>
                 <Input
                   id="edit-reason"
                   type="text"
                   value={editReason}
                   onChange={(e) => setEditReason(e.target.value)}
-                  placeholder="Contoh: Koreksi rekapan manual tanggal 27 Nov"
-                  required
+                  placeholder="Opsional: Keterangan alasan koreksi jika ada..."
                   className="h-9 text-xs"
                 />
                 <p className="text-[10px] text-muted-foreground">
-                  Alasan ini akan tersimpan permanen di riwayat update untuk transparansi audit.
+                  Boleh dikosongkan. Jika diisi, akan tersimpan di riwayat update.
                 </p>
               </div>
 

@@ -361,7 +361,7 @@ export async function PATCH(request: Request) {
       id: me.id,
       name: profile.name || me.name || "Pengguna",
       role: profile.kpiRole,
-      reason: reason ?? (isOwner ? "Update mandiri oleh staf" : `Koreksi oleh ${profile.kpiRole === "executive" ? "Executive" : profile.kpiRole.toUpperCase()}`),
+      reason: reason && String(reason).trim() ? String(reason).trim() : null,
     });
     return { ok: true };
   });
