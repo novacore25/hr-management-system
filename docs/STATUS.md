@@ -2796,8 +2796,13 @@ Ketika staf ingin melakukan update, pengisian, atau pengubahan pada KPI yang tel
    - Di `DailyActivityFeed.tsx` (`/dashboard/executive/activity`): Tombol "Edit" khusus Executive, modal input koreksi, dan dropdown riwayat update dengan rincian perubahan.
    - Di `DailyReportsViewer.tsx` (`/dashboard/executive/overview`): Rincian harian tanggal KPI Result dan Activity kini juga memiliki tombol edit (ikon pensil) khusus Executive, sehingga angka tanggal dapat diedit langsung dari Overview. Tampilan riwayat/audit log sengaja tidak ditampilkan di Overview agar tetap bersih dan ringkas, melainkan terpusat di halaman Aktivitas Harian.
 
+4. **Fitur Hapus Riwayat & Rollback ke Normal**:
+   - Di `src/server/dal/assignments.ts`: fungsi `deleteDailyReportAuditLogs` mengambil riwayat pertama untuk mengetahui nilai asli semula, men-support rollback nilai dan recalc total assignment.
+   - Di `src/app/api/daily-reports/audit-logs/route.ts`: route handler `DELETE` khusus Executive dan Developer.
+   - Di `src/components/kpi/DailyActivityFeed.tsx`: tombol "Hapus Riwayat / Balikkan ke Normal" di dalam dropdown log dengan dialog konfirmasi dan opsi checkbox rollback nilai ke angka semula.
+
 ### Hasil Verifikasi
-- `npm run verify:reportaudit`: 21/21 PASS.
+- `npm run verify:reportaudit`: 27/27 PASS.
 - `npm run verify`: 10/10 PASS.
 - `npm run verify:build`: 63/63 routes lolos (PASS).
 - Migrasi DB VPS: tabel `daily_report_audit_logs` terverifikasi aktif dengan 4 indeks dan 3 FK constraints.
@@ -2997,8 +3002,13 @@ Ketika staf ingin melakukan update, pengisian, atau pengubahan pada KPI yang tel
    - Di `DailyActivityFeed.tsx` (`/dashboard/executive/activity`): Tombol "Edit" khusus Executive, modal input koreksi, dan dropdown riwayat update dengan rincian perubahan.
    - Di `DailyReportsViewer.tsx` (`/dashboard/executive/overview`): Rincian harian tanggal KPI Result dan Activity kini juga memiliki tombol edit (ikon pensil) khusus Executive, sehingga angka tanggal dapat diedit langsung dari Overview. Tampilan riwayat/audit log sengaja tidak ditampilkan di Overview agar tetap bersih dan ringkas, melainkan terpusat di halaman Aktivitas Harian.
 
+4. **Fitur Hapus Riwayat & Rollback ke Normal**:
+   - Di `src/server/dal/assignments.ts`: fungsi `deleteDailyReportAuditLogs` mengambil riwayat pertama untuk mengetahui nilai asli semula, men-support rollback nilai dan recalc total assignment.
+   - Di `src/app/api/daily-reports/audit-logs/route.ts`: route handler `DELETE` khusus Executive dan Developer.
+   - Di `src/components/kpi/DailyActivityFeed.tsx`: tombol "Hapus Riwayat / Balikkan ke Normal" di dalam dropdown log dengan dialog konfirmasi dan opsi checkbox rollback nilai ke angka semula.
+
 ### Hasil Verifikasi
-- `npm run verify:reportaudit`: 21/21 PASS.
+- `npm run verify:reportaudit`: 27/27 PASS.
 - `npm run verify`: 10/10 PASS.
 - `npm run verify:build`: 63/63 routes lolos (PASS).
 - Migrasi DB VPS: tabel `daily_report_audit_logs` terverifikasi aktif dengan 4 indeks dan 3 FK constraints.

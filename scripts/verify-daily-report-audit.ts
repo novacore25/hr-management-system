@@ -139,5 +139,38 @@ assert(
     viewerTs.includes("Alasan Perubahan / Koreksi"),
 );
 
+// 7. Fitur Hapus Riwayat & Rollback ke Normal
+console.log("\n7. Fitur Hapus Riwayat & Rollback ke Normal");
+assert(
+  "DAL assignments.ts memiliki fungsi deleteDailyReportAuditLogs",
+  dalTs.includes("export async function deleteDailyReportAuditLogs("),
+);
+assert(
+  "deleteDailyReportAuditLogs mendukung revertToOriginal dan recalcAssignmentTotals",
+  dalTs.includes("if (revertToOriginal && logs.length > 0)") &&
+    dalTs.includes("await recalcAssignmentTotals(originalLog.assignmentId)"),
+);
+
+assert(
+  "Route Handler DELETE /api/daily-reports/audit-logs tersedia",
+  existsSync("src/app/api/daily-reports/audit-logs/route.ts"),
+);
+const auditRouteTs = readFileSync("src/app/api/daily-reports/audit-logs/route.ts", "utf8");
+assert(
+  "DELETE audit-logs dijaga ketat requireKpiRole('executive', 'developer')",
+  auditRouteTs.includes("await requireKpiRole(\"executive\", \"developer\");"),
+);
+
+assert(
+  "DailyActivityFeed.tsx menyediakan tombol Hapus Riwayat / Balikkan ke Normal",
+  feedTs.includes("Hapus Riwayat / Balikkan ke Normal") &&
+    feedTs.includes("handleOpenDeleteHistory"),
+);
+assert(
+  "Modal Hapus Riwayat menyediakan opsi checkbox kembalikan nilai ke angka semula",
+  feedTs.includes("Kembalikan nilai laporan ke angka semula") &&
+    feedTs.includes("revertToOriginal"),
+);
+
 console.log(`\n=== HASIL: ${pass} pass, ${fail} fail ===`);
 if (fail > 0) process.exit(1);

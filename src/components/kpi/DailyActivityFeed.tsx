@@ -35,6 +35,7 @@ import {
   Pencil,
   History,
   ChevronDown,
+  Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { getKpiRole } from "@/types";
@@ -110,6 +111,12 @@ export function DailyActivityFeed() {
   const [editReason, setEditReason] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
+
+  // State untuk modal hapus riwayat / rollback nilai normal
+  const [deletingHistoryReport, setDeletingHistoryReport] = useState<DailyReport | null>(null);
+  const [revertToOriginal, setRevertToOriginal] = useState(true);
+  const [isDeletingHistory, setIsDeletingHistory] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
 
   const { users } = useAllUsers();
   const { departments } = useDepartments();
@@ -229,7 +236,6 @@ export function DailyActivityFeed() {
       toast.success("Laporan KPI berhasil dikoreksi dan log tercatat.");
       const updatedId = editingReport.id;
       setEditingReport(null);
-      // Buka otomatis dropdown log agar pengguna langsung melihat entri barunya
       setExpandedLogs((prev) => new Set(prev).add(updatedId));
       if (refresh) await refresh();
     } catch (err) {
@@ -237,6 +243,56 @@ export function DailyActivityFeed() {
       setSaveError("Terjadi kesalahan jaringan.");
     } finally {
       setIsSaving(false);
+    }
+  }
+
+  function handleOpenDeleteHistory(report: DailyReport) {
+    setDeletingHistoryReport(report);
+    setRevertToOriginal(true);
+    setDeleteError("");
+  }
+
+  async function handleConfirmDeleteHistory() {
+    if (!deletingHistoryReport) return;
+    setIsDeletingHistory(true);
+    setDeleteError("");
+
+    try {
+      const res = await fetch("/api/daily-reports/audit-logs", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          dailyReportId: deletingHistoryReport.id,
+          revertValue: revertToOriginal,
+        }),
+      });
+
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.ok) {
+        setDeleteError(json.error || "Gagal menghapus riwayat laporan.");
+        return;
+      }
+
+      toast.success(
+        revertToOriginal
+          ? "Riwayat update berhasil dihapus dan nilai laporan dikembalikan ke angka semula."
+          : "Riwayat update berhasil dibersihkan."
+      );
+
+      const targetId = deletingHistoryReport.id;
+      setDeletingHistoryReport(null);
+      setExpandedLogs((prev) => {
+        const next = new Set(prev);
+        next.delete(targetId);
+        return next;
+      });
+
+      if (refresh) await refresh();
+    } catch (err) {
+      console.error("Gagal menghapus riwayat audit", err);
+      setDeleteError("Terjadi kesalahan jaringan.");
+    } finally {
+      setIsDeletingHistory(false);
     }
   }
 
@@ -447,6 +503,22 @@ export function DailyActivityFeed() {
 
                           {isLogExpanded && (
                             <div className="mt-2.5 space-y-2">
+                              <div className="flex items-center justify-between text-[11px] pb-1">
+                                <span className="font-semibold text-muted-foreground uppercase tracking-wide flex items-center gap-1">
+                                  <History className="h-3 w-3 text-amber-600" /> Log Riwayat Perubahan
+                                </span>
+                                {isExecutive && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleOpenDeleteHistory(r)}
+                                    className="inline-flex items-center gap-1 text-[11px] text-red-600 hover:text-red-700 hover:underline font-medium cursor-pointer"
+                                    title="Hapus riwayat perubahan ini agar kembali normal"
+                                  >
+                                    <Trash2 className="h-3 w-3" />
+                                    <span>Hapus Riwayat / Balikkan ke Normal</span>
+                                  </button>
+                                )}
+                              </div>
                               <div className="space-y-1.5 pl-2.5 border-l-2 border-amber-400">
                                 {r.auditLogs!.map((log) => (
                                   <div key={log.id} className="text-xs bg-muted/40 border border-border/60 rounded-md p-2.5 space-y-1.5">
@@ -609,6 +681,104 @@ export function DailyActivityFeed() {
                 </Button>
               </DialogFooter>
             </form>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal Konfirmasi Hapus Riwayat / Balikkan ke Normal */}
+      <Dialog open={!!deletingHistoryReport} onOpenChange={(open) => !open && setDeletingHistoryReport(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base font-bold text-red-700">
+              <Trash2 className="h-4 w-4 text-red-600" />
+              Hapus Riwayat & Kembalikan ke Normal
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              Hapus catatan riwayat perubahan pada laporan ini agar kembali bersih seperti semula.
+            </DialogDescription>
+          </DialogHeader>
+
+          {deletingHistoryReport && (
+            <div className="space-y-4 pt-1">
+              <div className="rounded-lg bg-muted/50 border border-border/80 p-3 space-y-1.5 text-xs">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Karyawan:</span>
+                  <span className="font-semibold text-foreground">
+                    {userMap[deletingHistoryReport.userId]?.name ?? deletingHistoryReport.userId}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Tanggal:</span>
+                  <span className="font-medium">{formatDateDisplay(deletingHistoryReport.date)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Nilai Saat Ini:</span>
+                  <span className="font-bold text-foreground">
+                    {formatValue(deletingHistoryReport.actualValue, kpiMap[deletingHistoryReport.kpiId]?.unit ?? "number")}
+                  </span>
+                </div>
+                {deletingHistoryReport.auditLogs && deletingHistoryReport.auditLogs.length > 0 && (
+                  <div className="flex justify-between border-t border-border/50 pt-1.5 mt-1.5">
+                    <span className="text-muted-foreground">Nilai Asli Semula:</span>
+                    <span className="font-bold text-emerald-700">
+                      {formatValue(
+                        [...deletingHistoryReport.auditLogs].sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0].previousValue,
+                        kpiMap[deletingHistoryReport.kpiId]?.unit ?? "number",
+                      )}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {deleteError && (
+                <div className="rounded-md bg-destructive/10 border border-destructive/20 p-2.5 text-xs text-destructive">
+                  {deleteError}
+                </div>
+              )}
+
+              {/* Opsi Revert ke nilai asli */}
+              <div className="flex items-start gap-2.5 p-3 rounded-lg border border-border bg-card">
+                <input
+                  type="checkbox"
+                  id="revert-val"
+                  checked={revertToOriginal}
+                  onChange={(e) => setRevertToOriginal(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary cursor-pointer"
+                />
+                <div className="text-xs space-y-0.5">
+                  <label htmlFor="revert-val" className="font-semibold text-foreground cursor-pointer">
+                    Kembalikan nilai laporan ke angka semula
+                  </label>
+                  <p className="text-[11px] text-muted-foreground leading-relaxed">
+                    {revertToOriginal
+                      ? "Nilai laporan akan otomatis di-rollback ke angka asli sebelum diedit dan total capaian KPI dihitung ulang."
+                      : "Nilai saat ini tetap dipertahankan, hanya riwayat catatan edit yang dihapus bersih."}
+                  </p>
+                </div>
+              </div>
+
+              <DialogFooter className="gap-2 sm:gap-0 pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setDeletingHistoryReport(null)}
+                  disabled={isDeletingHistory}
+                  className="h-8 text-xs"
+                >
+                  Batal
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  onClick={handleConfirmDeleteHistory}
+                  disabled={isDeletingHistory}
+                  className="h-8 text-xs font-semibold gap-1.5"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>{isDeletingHistory ? "Menghapus..." : "Ya, Hapus Riwayat"}</span>
+                </Button>
+              </DialogFooter>
+            </div>
           )}
         </DialogContent>
       </Dialog>

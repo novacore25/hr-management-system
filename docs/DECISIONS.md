@@ -493,9 +493,11 @@ Sebelumnya, Executive hanya dapat memonitor realisasi harian staf secara pasif (
    - Fungsi `updateDailyReport` menerima metadata `actor` dan secara otomatis meng-insert record ke `daily_report_audit_logs`.
    - Total assignment (`actual_total`, capaian %, dan kategori performa) langsung dihitung ulang via `recalcAssignmentTotals(assignmentId)`.
    - Query `listReportsInRange` dan `listReportsForAssignment` menyertakan relasi `auditLogs` dalam satu batch query (bebas masalah N+1).
-3. **UI Terkunci Khusus Executive di DailyActivityFeed & Overview Rincian Harian**:
-   - Di `DailyActivityFeed.tsx` (`/dashboard/executive/activity`): Tombol Edit hanya dirender untuk Executive. Setiap baris laporan yang memiliki riwayat koreksi menampilkan tombol badge dropdown `Riwayat Update (N)` yang dapat di-expand untuk melihat detail revisi (aktor, waktu, perubahan nilai, catatan, alasan).
-   - Di `DailyReportsViewer.tsx` (`/dashboard/executive/overview`): Rincian harian tanggal KPI Result dan Activity kini juga dapat diedit langsung oleh Executive dengan modal yang sama, sementara tampilan riwayat log-nya sengaja tetap terpusat di halaman Aktivitas Harian agar antarmuka Overview KPI tetap ringkas, bersih, dan tidak penuh sesak.
+4. **Penghapusan Riwayat Audit & Rollback ke Normal (`DELETE /api/daily-reports/audit-logs`)**:
+   - Disediakan endpoint `DELETE /api/daily-reports/audit-logs` dengan otorisasi khusus `executive` dan `developer`.
+   - Mengambil log pertama (`asc(createdAt)`) untuk mengetahui nilai asli semula (`previous_value`).
+   - Jika opsi `revertValue: true` dipilih, nilai laporan di-rollback ke angka asli sebelum diedit dan total capaian KPI dihitung ulang (`recalcAssignmentTotals`). Seluruh riwayat audit log laporan dihapus sehingga badge riwayat hilang dan baris laporan kembali bersih/normal seperti semula.
+
 
 
 

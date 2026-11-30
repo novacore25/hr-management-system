@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "@/db";
-import { and, eq, inArray, isNull, sql, desc, gte, lte } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql, desc, asc, gte, lte } from "drizzle-orm";
 import {
   kpiAssignments,
   kpis,
@@ -1203,6 +1203,46 @@ export async function deleteDailyReport(
     .delete(dailyReports)
     .where(and(eq(dailyReports.assignmentId, assignmentId), eq(dailyReports.date, date)));
   await recalcAssignmentTotals(assignmentId);
+}
+
+/**
+ * Hapus seluruh riwayat audit log untuk satu laporan harian.
+ * Jika `revertToOriginal` bernilai true, nilai laporan akan di-rollback ke angka asli
+ * (previous_value pada audit log pertama) dan total assignment dihitung ulang.
+ */
+export async function deleteDailyReportAuditLogs(
+  dailyReportId: string,
+  revertToOriginal = false,
+): Promise<{ restoredValue: number | null }> {
+  const logs = await db
+    .select()
+    .from(dailyReportAuditLogs)
+    .where(eq(dailyReportAuditLogs.dailyReportId, dailyReportId))
+    .orderBy(asc(dailyReportAuditLogs.createdAt));
+
+  let restoredValue: number | null = null;
+
+  if (revertToOriginal && logs.length > 0) {
+    const originalLog = logs[0];
+    restoredValue = Number(originalLog.previousValue);
+
+    await db
+      .update(dailyReports)
+      .set({
+        value: String(originalLog.previousValue),
+        notes: originalLog.previousNotes,
+        updatedAt: new Date(),
+      })
+      .where(eq(dailyReports.id, dailyReportId));
+
+    await recalcAssignmentTotals(originalLog.assignmentId);
+  }
+
+  await db
+    .delete(dailyReportAuditLogs)
+    .where(eq(dailyReportAuditLogs.dailyReportId, dailyReportId));
+
+  return { restoredValue };
 }
 
 /**
