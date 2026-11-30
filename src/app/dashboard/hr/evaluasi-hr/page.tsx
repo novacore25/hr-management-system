@@ -8,7 +8,7 @@ import { getKpiRole } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PerformanceBadge } from "@/components/ui/badge";
-import { formatPercentage, getBrandColor, cleanKpiTitle, monthName, cn } from "@/lib/utils";
+import { formatPercentage, formatNumber, formatCurrency, getBrandColor, cleanKpiTitle, monthName, cn } from "@/lib/utils";
 import { toast } from "sonner";
 import type { PerformanceCategory } from "@/types";
 
@@ -19,6 +19,7 @@ interface EvaluasiRow {
   departmentName: string;
   kpiType: "lead_tim" | "hr" | "quality";
   kpiTitle: string;
+  kpiUnit?: string;
   kpiBrand?: string | null;
   monthlyTarget: number;
   actualTotal: number;
@@ -26,6 +27,12 @@ interface EvaluasiRow {
   performanceCategory: PerformanceCategory;
   notes: string;
   hasScore: boolean;
+}
+
+function formatScoreValue(val: number, unit?: string) {
+  if (unit === "percentage") return formatPercentage(val);
+  if (unit === "currency") return formatCurrency(val);
+  return formatNumber(val);
 }
 
 const typeColor: Record<string, string> = {
@@ -202,8 +209,8 @@ export default function EvaluasiHrPage() {
                   </p>
                   <div className="mt-1 flex items-center gap-2">
                     <span className="text-xs text-muted-foreground">
-                      Aktual: {formatPercentage(row.actualTotal)} /{" "}
-                      {formatPercentage(row.monthlyTarget)}
+                      Aktual: {formatScoreValue(row.actualTotal, row.kpiUnit)} /{" "}
+                      {formatScoreValue(row.monthlyTarget, row.kpiUnit)}
                       {!row.hasScore && (
                         <span className="ml-2 text-[10px] uppercase tracking-widest">
                           belum diinput
@@ -233,8 +240,10 @@ export default function EvaluasiHrPage() {
                       className="w-24 h-8 text-sm"
                       placeholder={
                         row.hasScore
-                          ? `${row.actualTotal}%`
-                          : "Nilai %"
+                          ? formatScoreValue(row.actualTotal, row.kpiUnit)
+                          : row.kpiUnit === "percentage"
+                          ? "Nilai %"
+                          : `Skala 1-${row.monthlyTarget}`
                       }
                       value={inputValues[row.assignmentId] ?? ""}
                       onChange={(e) =>

@@ -2807,6 +2807,28 @@ Ketika staf ingin melakukan update, pengisian, atau pengubahan pada KPI yang tel
 - `npm run verify:build`: 63/63 routes lolos (PASS).
 - Migrasi DB VPS: tabel `daily_report_audit_logs` terverifikasi aktif dengan 4 indeks dan 3 FK constraints.
 
+---
+
+### [2026-11-30] Sinkronisasi Target & Persentase KPI Evaluasi (Quality, Lead Tim, HR)
+
+1. **Database Migration (`0027_sync_monthly_scores_targets.sql`)**:
+   - Diterapkan ke PostgreSQL VPS `db_hr_system` (517 baris `monthly_scores` dan 1.097 baris `kpi_assignments` disinkronkan).
+   - Target KPI skala 1–5 diselaraskan ke `5.00`, persentase dihitung ulang ($4/5 = 80.0\%$, $2/5 = 40.0\%$), dan kategori performa di-update otomatis.
+2. **Perbaikan DAL Backend**:
+   - `src/server/dal/quality.ts`: Target penugasan dijadikan sumber kebenaran utama (`r.monthlyTarget > 0`), update kategori performa di `setQualityScore`.
+   - `src/server/dal/assignments.ts`: `mapAssignmentRow` selalu menghitung `(actualTotal / target) * 100` bila target > 0. `recalcAssignmentTotals` menangani KPI evaluasi dari `monthlyScores` tanpa menimpa dengan 0 dari `dailyReports`.
+   - `src/server/dal/period.ts`: Selalu menghitung capaian evaluasi berbasis target aktual.
+3. **Penyempurnaan Antarmuka**:
+   - `ExpandableStaffGrid.tsx`: Menghitung persentase capaian dari target aktif untuk semua tipe KPI.
+   - Halaman Evaluasi Kualitas (`executive/quality`, `head/quality`, `hr/quality`, `hr/evaluasi-hr`): Menampilkan format sesuai unit (`number`, `percentage`, `currency`), placeholder dinamis `Skala 1-5` vs `Nilai %`.
+   - `src/app/dashboard/hr/assignments/page.tsx`: Sinkronisasi persentase capaian aktif.
+
+### Hasil Verifikasi
+- `npm run verify`: 10/10 PASS.
+- `npm run verify:build`: 63/63 routes lolos (PASS), middleware ter-build.
+- `npm run verify:kpitampil`: 26/26 PASS.
+- Server-side database verification: Muhammad Irsadur Rija & Maria Alvita Nancy terverifikasi `ka_tgt = 5.00`, `ms_tgt = 5.00`, `pct = 80.00%` & `40.00%`, kategori `good` & `critical`.
+
 
 
 
@@ -3012,6 +3034,28 @@ Ketika staf ingin melakukan update, pengisian, atau pengubahan pada KPI yang tel
 - `npm run verify`: 10/10 PASS.
 - `npm run verify:build`: 63/63 routes lolos (PASS).
 - Migrasi DB VPS: tabel `daily_report_audit_logs` terverifikasi aktif dengan 4 indeks dan 3 FK constraints.
+
+---
+
+### [2026-11-30] Sinkronisasi Target & Persentase KPI Evaluasi (Quality, Lead Tim, HR)
+
+1. **Database Migration (`0027_sync_monthly_scores_targets.sql`)**:
+   - Diterapkan ke PostgreSQL VPS `db_hr_system` (517 baris `monthly_scores` dan 1.097 baris `kpi_assignments` disinkronkan).
+   - Target KPI skala 1–5 diselaraskan ke `5.00`, persentase dihitung ulang ($4/5 = 80.0\%$, $2/5 = 40.0\%$), dan kategori performa di-update otomatis.
+2. **Perbaikan DAL Backend**:
+   - `src/server/dal/quality.ts`: Target penugasan dijadikan sumber kebenaran utama (`r.monthlyTarget > 0`), update kategori performa di `setQualityScore`.
+   - `src/server/dal/assignments.ts`: `mapAssignmentRow` selalu menghitung `(actualTotal / target) * 100` bila target > 0. `recalcAssignmentTotals` menangani KPI evaluasi dari `monthlyScores` tanpa menimpa dengan 0 dari `dailyReports`.
+   - `src/server/dal/period.ts`: Selalu menghitung capaian evaluasi berbasis target aktual.
+3. **Penyempurnaan Antarmuka**:
+   - `ExpandableStaffGrid.tsx`: Menghitung persentase capaian dari target aktif untuk semua tipe KPI.
+   - Halaman Evaluasi Kualitas (`executive/quality`, `head/quality`, `hr/quality`, `hr/evaluasi-hr`): Menampilkan format sesuai unit (`number`, `percentage`, `currency`), placeholder dinamis `Skala 1-5` vs `Nilai %`.
+   - `src/app/dashboard/hr/assignments/page.tsx`: Sinkronisasi persentase capaian aktif.
+
+### Hasil Verifikasi
+- `npm run verify`: 10/10 PASS.
+- `npm run verify:build`: 63/63 routes lolos (PASS), middleware ter-build.
+- `npm run verify:kpitampil`: 26/26 PASS.
+- Server-side database verification: Muhammad Irsadur Rija & Maria Alvita Nancy terverifikasi `ka_tgt = 5.00`, `ms_tgt = 5.00`, `pct = 80.00%` & `40.00%`, kategori `good` & `critical`.
 
 
 

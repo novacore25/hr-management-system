@@ -12,6 +12,8 @@ import { ChevronDown } from "lucide-react";
 import {
   cn,
   formatPercentage,
+  formatNumber,
+  formatCurrency,
   getPerformanceCategory,
   getBrandColor,
   cleanKpiTitle,
@@ -28,6 +30,7 @@ interface QualityRow {
   departmentName: string;
   kpiType: "quality" | "lead_tim" | "hr";
   kpiTitle: string;
+  kpiUnit?: string;
   kpiBrand: string | null;
   monthlyTarget: number;
   actualTotal: number;
@@ -35,6 +38,12 @@ interface QualityRow {
   performanceCategory: PerformanceCategory;
   notes: string;
   hasScore: boolean;
+}
+
+function formatScoreValue(val: number, unit?: string) {
+  if (unit === "percentage") return formatPercentage(val);
+  if (unit === "currency") return formatCurrency(val);
+  return formatNumber(val);
 }
 
 const typeLabel: Record<string, string> = {
@@ -417,8 +426,8 @@ export default function HrQualityPage() {
                                         </div>
                                         <p className="text-xs text-muted-foreground">
                                           Aktual:{" "}
-                                          {formatPercentage(item.actualTotal)} /{" "}
-                                          {formatPercentage(item.monthlyTarget)}
+                                          {formatScoreValue(item.actualTotal, item.kpiUnit)} /{" "}
+                                          {formatScoreValue(item.monthlyTarget, item.kpiUnit)}
                                           {!item.hasScore && (
                                             <span className="ml-2 text-[10px] uppercase tracking-widest">
                                               belum diinput
@@ -438,8 +447,10 @@ export default function HrQualityPage() {
                                           className="w-24 h-8 text-sm"
                                           placeholder={
                                             item.hasScore
-                                              ? `${item.actualTotal}%`
-                                              : "Nilai %"
+                                              ? formatScoreValue(item.actualTotal, item.kpiUnit)
+                                              : item.kpiUnit === "percentage"
+                                              ? "Nilai %"
+                                              : `Skala 1-${item.monthlyTarget}`
                                           }
                                           value={
                                             inputValues[item.assignmentId] ?? ""

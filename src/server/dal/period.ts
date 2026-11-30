@@ -318,11 +318,14 @@ export async function getAssignmentsForPeriod(params: {
         a.kpiType === "hr"
       ) {
         if (ms) {
+          const actual = ms.actualTotal;
+          const target = a.monthlyTarget;
+          const pct = target > 0 ? (actual / target) * 100 : ms.achievementPercentage;
           return {
             ...a,
-            actualTotal: ms.actualTotal,
-            achievementPercentage: ms.achievementPercentage,
-            performanceCategory: ms.performanceCategory,
+            actualTotal: actual,
+            achievementPercentage: pct,
+            performanceCategory: getPerformanceCategory(pct),
             qualityNotes: ms.qualityNotes ?? "",
           };
         }
@@ -365,11 +368,14 @@ export async function getAssignmentsForPeriod(params: {
       }
       const ms = (a.monthlyScores as Record<string, QualityMonthScore>)?.[key];
       if (!ms) return a;
+      const actual = ms.actualTotal;
+      const target = a.monthlyTarget;
+      const pct = target > 0 ? (actual / target) * 100 : ms.achievementPercentage;
       return {
         ...a,
-        actualTotal: ms.actualTotal,
-        achievementPercentage: ms.achievementPercentage,
-        performanceCategory: ms.performanceCategory,
+        actualTotal: actual,
+        achievementPercentage: pct,
+        performanceCategory: getPerformanceCategory(pct),
         qualityNotes: ms.qualityNotes ?? "",
       } as KpiAssignmentWithDetails;
     });

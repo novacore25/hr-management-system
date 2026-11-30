@@ -76,8 +76,7 @@ export default function HrAssignmentsPage() {
   const correctedAssignments = useMemo(() => assignments.map((a) => {
     const actualType = kpiMap[a.kpiId]?.type ?? a.kpiType ?? "result";
     const newA = { ...a, kpiType: actualType };
-    if (actualType === "quality" || actualType === "lead_tim" || actualType === "hr") return newA;
-    const pct = newA.monthlyTarget > 0 ? (newA.actualTotal / newA.monthlyTarget) * 100 : 0;
+    const pct = newA.monthlyTarget > 0 ? (newA.actualTotal / newA.monthlyTarget) * 100 : newA.achievementPercentage;
     return { ...newA, achievementPercentage: pct, performanceCategory: getPerformanceCategory(pct) as KpiAssignment["performanceCategory"] };
   }), [assignments, kpiMap]);
 

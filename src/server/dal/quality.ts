@@ -176,7 +176,14 @@ export async function listQualityRows(params: {
     // pengesahan terakhir dilakukan lewat jalur lain.
     const hasScore = r.scoreActual !== null;
     const actualTotal = hasScore ? num(r.scoreActual) : num(r.actualTotal);
-    const monthlyTarget = hasScore ? num(r.scoreTarget) : num(r.monthlyTarget);
+    // Target penugasan (kpi_assignments.monthly_target) adalah target yang berwenang.
+    // Jika tidak ada target di assignment (> 0), fallback ke scoreTarget, lalu 100.
+    const monthlyTarget =
+      num(r.monthlyTarget) > 0
+        ? num(r.monthlyTarget)
+        : hasScore && num(r.scoreTarget) > 0
+        ? num(r.scoreTarget)
+        : 100;
     const pct =
       monthlyTarget > 0 ? (actualTotal / monthlyTarget) * 100 : num(r.scorePct);
 
@@ -384,6 +391,7 @@ export async function setQualityScore(
     .set({
       actualTotal: String(params.actualTotal),
       achievementPercentage: String(pct),
+      performanceCategory: getPerformanceCategory(pct),
       qualityNotes: params.notes ?? null,
       updatedAt: now,
     })

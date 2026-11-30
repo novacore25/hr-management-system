@@ -106,12 +106,12 @@ function toAssignment(
 
   const target = Number(row.monthlyTarget);
   const achievementPercentage =
-    isSpecialType &&
-    monthScore?.achievementPercentage !== undefined &&
-    monthScore.achievementPercentage !== null
-      ? monthScore.achievementPercentage
-      : target > 0
-        ? (actualTotal / target) * 100
+    target > 0
+      ? (actualTotal / target) * 100
+      : isSpecialType &&
+        monthScore?.achievementPercentage !== undefined &&
+        monthScore.achievementPercentage !== null
+        ? monthScore.achievementPercentage
         : Number(row.achievementPercentage);
 
   return {
@@ -1255,18 +1255,13 @@ export async function deleteDailyReportAuditLogs(
  * Ini pengganti trigger PostgreSQL `recalculate_assignment_totals`.
  */
 export async function recalcAssignmentTotals(assignmentId: string): Promise<void> {
-  const [agg] = await db
-    .select({ total: sql<number>`coalesce(sum(${dailyReports.value}), 0)` })
-    .from(dailyReports)
-    .where(eq(dailyReports.assignmentId, assignmentId));
-
-  const total = Number(agg?.total ?? 0);
-
   const [a] = await db
     .select({
       id: kpiAssignments.id,
       kpiId: kpiAssignments.kpiId,
+      kpiType: kpiAssignments.kpiType,
       monthlyTarget: kpiAssignments.monthlyTarget,
+      actualTotal: kpiAssignments.actualTotal,
       year: kpiAssignments.year,
       month: kpiAssignments.month,
       workingDaysTotal: kpiAssignments.workingDaysTotal,
@@ -1279,6 +1274,34 @@ export async function recalcAssignmentTotals(assignmentId: string): Promise<void
     .limit(1);
 
   if (!a) return;
+
+  const isEvaluation =
+    a.kpiType === "quality" || a.kpiType === "lead_tim" || a.kpiType === "hr";
+
+  let total: number;
+
+  if (isEvaluation) {
+    const [ms] = await db
+      .select({ actualTotal: monthlyScores.actualTotal })
+      .from(monthlyScores)
+      .where(
+        and(
+          eq(monthlyScores.assignmentId, assignmentId),
+          eq(monthlyScores.year, a.year),
+          eq(monthlyScores.month, a.month),
+        ),
+      )
+      .limit(1);
+
+    total = ms?.actualTotal != null ? Number(ms.actualTotal) : Number(a.actualTotal || 0);
+  } else {
+    const [agg] = await db
+      .select({ total: sql<number>`coalesce(sum(${dailyReports.value}), 0)` })
+      .from(dailyReports)
+      .where(eq(dailyReports.assignmentId, assignmentId));
+
+    total = Number(agg?.total ?? 0);
+  }
 
   const monthlyTarget = Number(a.monthlyTarget);
   const isDaily = a.kpiPeriod === "daily";
@@ -1316,6 +1339,23 @@ export async function recalcAssignmentTotals(assignmentId: string): Promise<void
       updatedAt: new Date(),
     })
     .where(eq(kpiAssignments.id, assignmentId));
+
+  if (isEvaluation) {
+    await db
+      .update(monthlyScores)
+      .set({
+        monthlyTarget: String(monthlyTarget),
+        achievementPercentage: completionPct.toFixed(2),
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(monthlyScores.assignmentId, assignmentId),
+          eq(monthlyScores.year, a.year),
+          eq(monthlyScores.month, a.month),
+        ),
+      );
+  }
 }
 
 // ─────────────────────────────────────────────────────────────

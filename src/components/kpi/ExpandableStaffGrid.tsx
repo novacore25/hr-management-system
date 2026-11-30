@@ -248,7 +248,7 @@ export function ExpandableStaffGrid({
                     const isEval = kpi.type === "quality" || kpi.type === "lead_tim" || kpi.type === "hr";
                     const displayActual = a.actualTotal;
                     // Opsi A: Tampilkan Completion Rate (aktual / target bulanan)
-                    const displayPct = !isEval && a.monthlyTarget > 0
+                    const displayPct = a.monthlyTarget > 0
                       ? (displayActual / a.monthlyTarget) * 100
                       : a.achievementPercentage;
                     const displayCategory = getPerformanceCategory(displayPct);

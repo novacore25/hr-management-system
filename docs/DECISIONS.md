@@ -498,6 +498,33 @@ Sebelumnya, Executive hanya dapat memonitor realisasi harian staf secara pasif (
    - Mengambil log pertama (`asc(createdAt)`) untuk mengetahui nilai asli semula (`previous_value`).
    - Jika opsi `revertValue: true` dipilih, nilai laporan di-rollback ke angka asli sebelum diedit dan total capaian KPI dihitung ulang (`recalcAssignmentTotals`). Seluruh riwayat audit log laporan dihapus sehingga badge riwayat hilang dan baris laporan kembali bersih/normal seperti semula.
 
+---
+
+### [2026-11-30] Sinkronisasi Target dan Persentase KPI Evaluasi (Quality, Lead Tim, HR)
+
+**Konteks:**
+Terdapat anomali pada KPI Lead Tim dan Kualitas di mana staf dengan nilai aktual 4 pada target 5 (skala 1–5) menampilkan persentase `4.0%` (Critical) alih-alih `80.0%` (Good). Selain itu, di halaman Evaluasi Kualitas (`/dashboard/executive/quality`), baris KPI tersebut menampilkan `Aktual 4.0% / 100.0%` padahal target penugasan yang sebenarnya adalah 5.
+
+**Akar Masalah:**
+1. Di database `monthly_scores`, kolom `monthly_target` tersimpan bernilai `100.00` (akibat default template form penilaian lama), sedangkan di `kpi_assignments` targetnya sudah diselaraskan ke `5.00`.
+2. Di DAL `src/server/dal/quality.ts`, `listQualityRows` memprioritaskan `scoreTarget` dari `monthly_scores` di atas `monthlyTarget` dari `kpi_assignments`, sehingga mengunci target ke 100 dan menghitung $4 / 100 = 4\%$.
+3. Di DAL `src/server/dal/assignments.ts`, `mapAssignmentRow` mengambil `achievementPercentage` langsung dari `monthlyScores` tanpa memeriksa apakah `target > 0`.
+4. Di `ExpandableStaffGrid.tsx`, `displayPct` untuk KPI tipe evaluasi (`isEval`) memotong kalkulasi `(actual / target) * 100` dan mengandalkan persentase denormalisasi `a.achievementPercentage`.
+5. Format teks di antarmuka Evaluasi Kualitas selalu memanggil `formatPercentage()` terlepas dari unit KPI (angka skala 1–5 diformat menjadi `4.0% / 5.0%`).
+
+**Keputusan:**
+1. **Migrasi Database 0027 (`0027_sync_monthly_scores_targets.sql`)**:
+   - Menyelaraskan target seluruh KPI Lead Tim skala 1–5 ke `5.00`.
+   - Menyelaraskan `monthly_scores.monthly_target` ke `kpi_assignments.monthly_target` dan menghitung ulang `achievement_percentage` secara presisi: `ROUND((actual_total / monthly_target) * 100, 2)`.
+   - Menyinkronkan denormalisasi `kpi_assignments.actual_total`, `achievement_percentage`, dan `performance_category` dari `monthly_scores`.
+2. **Koreksi Logika DAL Terpusat**:
+   - `src/server/dal/quality.ts`: `listQualityRows` kini selalu menjadikan `kpi_assignments.monthly_target` sebagai target utama. `setQualityScore` otomatis memperbarui `performanceCategory` di `kpi_assignments`.
+   - `src/server/dal/assignments.ts`: Jika `target > 0`, `achievementPercentage` selalu dihitung ulang `(actualTotal / target) * 100`. Fungsi `recalcAssignmentTotals` kini menangani KPI evaluasi dari `monthlyScores` dan menjaga tabel `monthly_scores` tetap sinkron bila target diubah.
+   - `src/server/dal/period.ts`: Mode periode dan bulan kini menghitung `pct` evaluasi secara konsisten dari target penugasan.
+3. **Format Presisi di UI**:
+   - `ExpandableStaffGrid.tsx`: `displayPct` dihitung dari `(displayActual / monthlyTarget) * 100` bila `monthlyTarget > 0` untuk semua tipe KPI.
+   - Halaman Evaluasi Kualitas (`executive/quality`, `head/quality`, `hr/quality`, `hr/evaluasi-hr`): Menyesuaikan format tampilan dengan unit KPI (`formatScoreValue`), sehingga skala 1–5 tampil `4 / 5` dan placeholder `Skala 1-5`, sedangkan persentase tampil `90.7% / 100.0%` dan placeholder `Nilai %`.
+
 
 
 
