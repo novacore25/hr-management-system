@@ -618,6 +618,24 @@ export default function AdminStaffPage() {
                   >Tolak</button>
                 </div>
               )}
+              {(statusFilter === "resigned" || statusFilter === "deleted" || statusFilter === "rejected") && (
+                <div className="mt-4 pt-4 border-t border-[var(--ab-border)] flex gap-2 items-center">
+                  <button
+                    onClick={() => updateStatus(u.id, "active")}
+                    className="flex-1 bg-emerald-600 text-white py-3 rounded-2xl font-black text-[9px] uppercase tracking-widest hover:bg-emerald-700 flex items-center justify-center gap-2 transition"
+                  >
+                    <UserCheck size={12} /> Aktifkan Kembali
+                  </button>
+                  {statusFilter === "resigned" && (
+                    <button
+                      onClick={() => updateStatus(u.id, "deleted")}
+                      className="text-red-500 font-black text-[8px] uppercase tracking-widest hover:bg-red-50 dark:hover:bg-red-900/20 px-3 py-2.5 rounded-xl transition"
+                    >
+                      Hapus
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           ))
         )}
