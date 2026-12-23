@@ -6,6 +6,12 @@ import { withQuery } from "@/lib/api-client";
 import { toast } from "sonner";
 import { Clock, Settings, MapPin, CalendarDays, Plus, Trash2, Map, Pencil, X, Check } from "lucide-react";
 import ConfirmDialog from "@/components/absensi/ConfirmDialog";
+import {
+  COMPANY_LABELS,
+  COMPANY_SHORT_LABELS,
+  type CompanyCode,
+  type DepartmentItem,
+} from "@/types";
 
 interface WorkSettings {
   workStart: string; workEnd: string; maxLate: string;
@@ -37,12 +43,13 @@ function toLocalOffices(offices: Office[]): OfficeLocation[] {
 export default function AdminSettingsPage() {
   const [settings, setSettings] = useState<WorkSettings>(DEFAULT_SETTINGS);
   const [holidays, setHolidays] = useState<Holiday[]>([]);
-  const [departments, setDepartments] = useState<{ id: string; name: string }[]>([]);
+  const [departments, setDepartments] = useState<DepartmentItem[]>([]);
   const [officeLocations, setOfficeLocations] = useState<OfficeLocation[]>([]);
 
   const [isLoading, setIsLoading] = useState(true);
   const [newHol, setNewHol] = useState({ date: "", description: "" });
   const [newDept, setNewDept] = useState("");
+  const [newDeptCompany, setNewDeptCompany] = useState<CompanyCode>("TNT");
   const [confirmCfg, setConfirmCfg] = useState<{ title: string; message: string; type: "danger" | "warning"; onConfirm: () => void } | null>(null);
 
   const [newOffice, setNewOffice] = useState({ name: "", lat: "", lng: "", radius: "100" });
@@ -81,7 +88,7 @@ export default function AdminSettingsPage() {
   const {
     data: deptData,
     refetch: refetchDepts,
-  } = useApiQuery<{ departments: { id: string; name: string }[] }>(
+  } = useApiQuery<{ departments: DepartmentItem[] }>(
     buildDepts,
     [],
     60_000,
@@ -215,7 +222,7 @@ export default function AdminSettingsPage() {
   const addDepartment = async () => {
     if (!newDept.trim()) return;
     const tid = toast.loading("Menambah departemen...");
-    const res = await deptMutate.mutate({ name: newDept.trim() });
+    const res = await deptMutate.mutate({ name: newDept.trim(), company: newDeptCompany });
     if (res.ok) {
       setNewDept("");
       toast.success("Departemen ditambahkan.", { id: tid });
@@ -433,7 +440,7 @@ export default function AdminSettingsPage() {
                       return (
                         <label key={d.id} className="flex items-center gap-1.5 cursor-pointer bg-[var(--ab-bg-surface)] px-2 py-1 rounded-md text-[10px] font-bold border border-transparent hover:border-[var(--ab-border)] transition">
                           <input type="checkbox" checked={isChecked} onChange={e => toggleDeptOffice(o.id, d.id, e.target.checked)} className="accent-[var(--ab-primary)] rounded" />
-                          <span className={isChecked ? "text-[var(--ab-text-main)]" : "text-[var(--ab-text-dim)]"}>{d.name}</span>
+                          <span className={isChecked ? "text-[var(--ab-text-main)]" : "text-[var(--ab-text-dim)]"}><span className="opacity-70">{COMPANY_SHORT_LABELS[d.company] ?? d.company} ·</span> {d.name}</span>
                         </label>
                       );
                     })}
@@ -472,11 +479,41 @@ export default function AdminSettingsPage() {
             <h3 className="font-black text-[var(--ab-text-main)] uppercase tracking-wider text-sm">Manajemen Departemen</h3>
           </div>
           <div className="flex gap-2">
+            <select
+              value={newDeptCompany}
+              onChange={(e) => setNewDeptCompany(e.target.value as CompanyCode)}
+              className="ab-input sm:w-52 font-bold text-xs"
+            >
+              <option value="Nova">NovaCore (Holding)</option>
+              <option value="TNT">TNT</option>
+              <option value="Hype">HYPE</option>
+            </select>
             <input type="text" value={newDept} onChange={(e) => setNewDept(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") addDepartment(); }} placeholder="Nama departemen baru..." className="ab-input flex-1 font-bold" />
             <button onClick={addDepartment} className="ab-nm-button ab-btn-primary px-6 py-3 text-xs font-black uppercase tracking-widest flex items-center gap-2"><Plus size={14} /> Tambah</button>
           </div>
           <div className="flex flex-wrap gap-2">
-            {departments.length === 0 ? <p className="text-[10px] text-[var(--ab-text-dim)] uppercase font-black italic">Belum ada departemen</p> : departments.map((d) => (
+            <div className="space-y-4 w-full">
+              {(["Nova", "TNT", "Hype"] as CompanyCode[]).map((comp) => {
+                const list = departments.filter((d) => d.company === comp);
+                if (list.length === 0) return null;
+                return (
+                  <div key={comp} className="space-y-2">
+                    <p className="text-[10px] font-black uppercase tracking-widest text-[var(--ab-text-dim)]">
+                      {COMPANY_LABELS[comp]} ({list.length})
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {list.map((d) => (
+                        <div key={d.id} className="bg-[var(--ab-bg-main)] border border-[var(--ab-border)] pl-4 pr-3 py-2 rounded-xl flex items-center gap-3 text-[10px] font-black uppercase tracking-widest text-[var(--ab-text-main)]">
+                          <span>{d.name}</span>
+                          <button onClick={() => deleteDepartment(d.id, `${COMPANY_SHORT_LABELS[comp]} · ${d.name}`)} className="text-red-400 hover:text-red-600 transition"><Trash2 size={10} /></button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            {false && departments.map((d) => (
               <div key={d.id} className="bg-[var(--ab-bg-main)] border border-[var(--ab-border)] pl-4 pr-3 py-2 rounded-xl flex items-center gap-4 text-[10px] font-black uppercase tracking-widest text-[var(--ab-text-main)]">
                 {d.name}
                 <button onClick={() => deleteDepartment(d.id, d.name)} className="text-red-400 hover:text-red-600 transition"><Trash2 size={10} /></button>

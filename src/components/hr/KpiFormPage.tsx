@@ -18,9 +18,9 @@ import {
 } from "@/components/ui/select";
 import { ChevronLeft, AlertTriangle, Calendar } from "lucide-react";
 import { extractKpiDate, cleanKpiTitle, todayISODate } from "@/lib/utils";
-import type { KPI } from "@/types";
+import { COMPANY_SHORT_LABELS, type CompanyCode, type KPI } from "@/types";
 
-type Department = { id: string; name: string };
+type Department = { id: string; name: string; company?: CompanyCode };
 
 interface KpiFormPageProps {
   kpiId?: string;
@@ -412,6 +412,7 @@ export function KpiFormPage({ kpiId, backHref }: KpiFormPageProps) {
                 ) : (
                   departments.map((d) => (
                     <SelectItem key={d.id} value={d.id}>
+                      {d.company ? `${COMPANY_SHORT_LABELS[d.company] ?? d.company} · ` : ""}
                       {d.name}
                     </SelectItem>
                   ))

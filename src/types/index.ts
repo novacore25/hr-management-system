@@ -45,6 +45,27 @@ export type AbsensiStatus =
   | "resigned"
   | "deleted";
 
+export type CompanyCode = "Nova" | "TNT" | "Hype";
+
+export const COMPANY_LABELS: Record<CompanyCode, string> = {
+  Nova: "NovaCore (Holding)",
+  TNT: "TNT",
+  Hype: "HYPE",
+};
+
+export const COMPANY_SHORT_LABELS: Record<CompanyCode, string> = {
+  Nova: "NovaCore",
+  TNT: "TNT",
+  Hype: "HYPE",
+};
+
+export interface DepartmentItem {
+  id: string;
+  name: string;
+  company: CompanyCode;
+  isActive: boolean;
+}
+
 export interface User {
   id: string;
   name: string;
@@ -53,6 +74,7 @@ export interface User {
   departmentId: string | null;
   departmentName: string | null;
   department: string | null;
+  company?: CompanyCode;
   position: string | null;
   photoUrl: string | null;
   createdAt: string;

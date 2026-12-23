@@ -4,7 +4,6 @@ import { useCallback, useMemo, useState } from "react";
 import { useApiQuery, useApiMutation } from "@/hooks/useApi";
 import { withQuery } from "@/lib/api-client";
 import { useAuth } from "@/contexts/AuthContext";
-import { getKpiRole } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PerformanceBadge } from "@/components/ui/badge";
@@ -20,14 +19,16 @@ import {
   monthName,
 } from "@/lib/utils";
 import { toast } from "sonner";
-import type { PerformanceCategory } from "@/types";
+import { COMPANY_SHORT_LABELS, getKpiRole, type CompanyCode, type PerformanceCategory } from "@/types";
 
 /** Baris dari GET /api/kpi/quality — lihat src/server/dal/quality.ts. */
 interface QualityRow {
   assignmentId: string;
   userId: string;
   userName: string;
+  departmentId?: string | null;
   departmentName: string;
+  departmentCompany?: CompanyCode | null;
   kpiType: "quality" | "lead_tim" | "hr";
   kpiTitle: string;
   kpiUnit?: string;
@@ -107,8 +108,10 @@ export default function HrQualityPage() {
     [allowed, selectedYear, selectedMonthNum],
   );
 
-  const { data: deptData } = useApiQuery<{ names: string[] }>(
-    useCallback(() => withQuery("/api/departments", { names: "1" }), []),
+  const { data: deptData } = useApiQuery<{
+    departments: { id: string; name: string; company: CompanyCode }[];
+  }>(
+    useCallback(() => "/api/departments", []),
     [],
   );
 
@@ -133,7 +136,9 @@ export default function HrQualityPage() {
   const grouped = useMemo<Grouped>(() => {
     const map: Grouped = {};
     for (const row of filteredRows) {
-      const dept = row.departmentName || "—";
+      const dept = row.departmentCompany
+        ? `${COMPANY_SHORT_LABELS[row.departmentCompany] ?? row.departmentCompany} · ${row.departmentName}`
+        : (row.departmentName || "—");
       if (!map[dept]) map[dept] = {};
       if (!map[dept][row.userId]) {
         map[dept][row.userId] = { userName: row.userName, items: [] };
@@ -144,7 +149,9 @@ export default function HrQualityPage() {
   }, [filteredRows]);
 
   const deptNames = useMemo(() => {
-    const order = [...(deptData?.names ?? [])];
+    const order = (deptData?.departments ?? []).map(
+      (d) => `${COMPANY_SHORT_LABELS[d.company] ?? d.company} · ${d.name}`,
+    );
     Object.keys(grouped).forEach((d) => {
       if (!order.includes(d)) order.push(d);
     });

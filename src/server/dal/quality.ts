@@ -10,7 +10,7 @@ import {
 } from "@/db/schema";
 import { writeLog } from "./absensi";
 import { getPerformanceCategory } from "@/lib/utils";
-import type { PerformanceCategory } from "@/types";
+import type { CompanyCode, PerformanceCategory } from "@/types";
 
 /**
  * Satu baris input KPI kualitas untuk form HR / Head / Executive.
@@ -23,7 +23,9 @@ export type QualityRow = {
   assignmentId: string;
   userId: string;
   userName: string;
+  departmentId: string | null;
   departmentName: string;
+  departmentCompany: CompanyCode | null;
   kpiId: string;
   /** Tipe KPI: quality, lead_tim, atau hr. */
   kpiType: "result" | "activity" | "quality" | "lead_tim" | "hr";
@@ -138,7 +140,9 @@ export async function listQualityRows(params: {
       assignmentId: kpiAssignments.id,
       userId: kpiAssignments.userId,
       userName: users.name,
+      departmentId: departments.id,
       departmentName: departments.name,
+      departmentCompany: departments.company,
       kpiId: kpiAssignments.kpiId,
       kpiType: kpiAssignments.kpiType,
       kpiTitle: kpis.title,
@@ -191,7 +195,9 @@ export async function listQualityRows(params: {
       assignmentId: r.assignmentId,
       userId: r.userId,
       userName: r.userName ?? "Unknown",
+      departmentId: r.departmentId ?? null,
       departmentName: r.departmentName ?? "Umum",
+      departmentCompany: (r.departmentCompany as CompanyCode) ?? null,
       kpiId: r.kpiId,
       kpiType: r.kpiType,
       kpiTitle: r.kpiTitle,

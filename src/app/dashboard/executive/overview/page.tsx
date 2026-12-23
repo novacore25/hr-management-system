@@ -4,7 +4,7 @@ import { useState, useMemo } from "react";
 import { useAllUsers } from "@/hooks/useUsers";
 import { useAllKpiSettings } from "@/hooks/useKpiSettings";
 import { useAssignmentsForPeriod } from "@/hooks/useAssignmentsForPeriod";
-import { useDepartmentsWithId } from "@/hooks/useDivisions";
+import { formatDepartmentLabel, useDepartmentsWithId } from "@/hooks/useDivisions";
 import { ExpandableStaffGrid } from "@/components/kpi/ExpandableStaffGrid";
 import { PeriodPicker, type Period } from "@/components/kpi/PeriodPicker";
 import { PerformanceBadge } from "@/components/ui/badge";
@@ -18,15 +18,16 @@ import {
   monthName,
   todayISODate,
 } from "@/lib/utils";
-import { getKpiRole } from "@/types";
-import type { KpiAssignment } from "@/types";
+import {
+  COMPANY_SHORT_LABELS,
+  getKpiRole,
+  type CompanyCode,
+  type KpiAssignment,
+} from "@/types";
 
 export default function ExecutiveOverviewPage() {
   const now = new Date();
-
-
   const today = todayISODate();
-
 
   const [period, setPeriod] = useState<Period>({
     type: "month",
@@ -43,21 +44,25 @@ export default function ExecutiveOverviewPage() {
   const { users, isLoading: usersLoading } = useAllUsers();
   const { getWeights, isLoading: settingsLoading } = useAllKpiSettings();
   const { departments: departmentsList, isLoading: deptLoading } =
-    useDepartmentsWithId();
+    useDepartmentsWithId({ includeArchived: true });
   const { assignments, kpisMap, isLoading } =
     useAssignmentsForPeriod(period);
 
-  const deptIdToName = useMemo(() => {
+  const [companyFilter, setCompanyFilter] = useState<"all" | CompanyCode>("all");
+
+  const deptIdToLabel = useMemo(() => {
     const map: Record<string, string> = {};
     departmentsList.forEach((d) => {
-      map[d.id] = d.name;
+      map[d.id] = formatDepartmentLabel(d.name, d.company);
     });
     return map;
   }, [departmentsList]);
 
-  const departments = useMemo(() => {
-    return departmentsList.map((d) => d.name);
-  }, [departmentsList]);
+  const activeDepartmentLabels = useMemo(() => {
+    return departmentsList
+      .filter((d) => d.isActive && (companyFilter === "all" || d.company === companyFilter))
+      .map((d) => formatDepartmentLabel(d.name, d.company));
+  }, [departmentsList, companyFilter]);
 
   const [expandedDepts, setExpandedDepts] = useState<Set<string>>(new Set());
   const [expandedUsers, setExpandedUsers] = useState<Set<string>>(new Set());
@@ -65,7 +70,6 @@ export default function ExecutiveOverviewPage() {
   const timUsers = useMemo(
     () =>
       users.filter((u) => {
-        // Kecualikan pendaftar baru yang masih pending atau user non-aktif
         if (
           u.absensiStatus === "pending" ||
           u.absensiStatus === "deleted" ||
@@ -91,18 +95,27 @@ export default function ExecutiveOverviewPage() {
   const byDept = useMemo(() => {
     const map: Record<string, typeof timUsers> = {};
     timUsers.forEach((u) => {
+      if (companyFilter !== "all" && (u.company ?? "Nova") !== companyFilter) {
+        if (getKpiRole(u) !== "head") return;
+      }
       if (getKpiRole(u) === "head") {
-        // Head appears first in each of their managed departments
         const rawDepts =
           u.managedDepartments && u.managedDepartments.length > 0
             ? u.managedDepartments
+            : u.departmentId
+            ? [u.departmentId]
             : u.department
             ? [u.department]
             : [];
-        // Terjemahkan UUID jika ada ke Nama Departemen
-        const depts = rawDepts.map(
-          (idOrName) => deptIdToName[idOrName] ?? idOrName
-        );
+        const depts = rawDepts
+          .filter((idOrName) => {
+            if (companyFilter === "all") return true;
+            const dObj = departmentsList.find((d) => d.id === idOrName);
+            return dObj
+              ? dObj.company === companyFilter
+              : (u.company ?? "Nova") === companyFilter;
+          })
+          .map((idOrName) => deptIdToLabel[idOrName] ?? idOrName);
         depts.forEach((dept) => {
           if (!map[dept]) map[dept] = [];
           if (!map[dept].find((x) => x.id === u.id)) {
@@ -110,25 +123,25 @@ export default function ExecutiveOverviewPage() {
           }
         });
       } else {
-        const dept = u.department ?? "Tanpa Divisi";
+        const dept = u.departmentId
+          ? (deptIdToLabel[u.departmentId] ?? u.department ?? "Tanpa Divisi")
+          : (u.department ?? "Tanpa Divisi");
         if (!map[dept]) map[dept] = [];
         map[dept].push(u);
       }
     });
     return map;
-  }, [timUsers, deptIdToName]);
+  }, [timUsers, deptIdToLabel, departmentsList, companyFilter]);
 
-  // Use the exact department list and order from Supabase, plus any unassigned ones
   const deptNames = useMemo(() => {
-    const orderedDepts = [...departments];
-    // Append any dept names from assignments not in the departments table
+    const orderedDepts = [...activeDepartmentLabels];
     Object.keys(byDept).forEach((d) => {
-      if (!orderedDepts.includes(d)) {
+      if (!orderedDepts.includes(d) && (byDept[d]?.length ?? 0) > 0) {
         orderedDepts.push(d);
       }
     });
     return orderedDepts;
-  }, [byDept, departments]);
+  }, [byDept, activeDepartmentLabels]);
 
   if (isLoading || usersLoading || settingsLoading || deptLoading) {
     return (
@@ -193,34 +206,48 @@ export default function ExecutiveOverviewPage() {
         />
       </div>
 
-      <div className="flex items-center gap-2 flex-wrap">
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => setExpandedDepts(new Set(deptNames))}
-        >
-          Expand Staff
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            setExpandedDepts(new Set(deptNames));
-            setExpandedUsers(new Set(timUsers.map((u) => u.id)));
-          }}
-        >
-          Expand KPI
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            setExpandedDepts(new Set());
-            setExpandedUsers(new Set());
-          }}
-        >
-          Collapse All
-        </Button>
+      <div className="flex items-center gap-2 flex-wrap justify-between">
+        <div className="flex items-center gap-2 flex-wrap">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setExpandedDepts(new Set(deptNames))}
+          >
+            Expand Staff
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setExpandedDepts(new Set(deptNames));
+              setExpandedUsers(new Set(timUsers.map((u) => u.id)));
+            }}
+          >
+            Expand KPI
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setExpandedDepts(new Set());
+              setExpandedUsers(new Set());
+            }}
+          >
+            Collapse All
+          </Button>
+        </div>
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {(["all", "Nova", "TNT", "Hype"] as const).map((comp) => (
+            <Button
+              key={comp}
+              variant={companyFilter === comp ? "default" : "outline"}
+              size="sm"
+              onClick={() => setCompanyFilter(comp)}
+            >
+              {comp === "all" ? "Semua Perusahaan" : COMPANY_SHORT_LABELS[comp]}
+            </Button>
+          ))}
+        </div>
       </div>
 
       <div className="space-y-3">
@@ -282,7 +309,6 @@ export default function ExecutiveOverviewPage() {
                       expandedUsers={expandedUsers}
                       onToggleUser={toggleUser}
                       period={period}
-                      
                     />
                   </div>
                 )}

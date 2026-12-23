@@ -5,7 +5,7 @@ import { useAllUsers } from "@/hooks/useUsers";
 import { useDepartmentsWithId } from "@/hooks/useDivisions";
 import { useApiMutation, useApiQuery } from "@/hooks/useApi";
 import { withQuery } from "@/lib/api-client";
-import { getKpiRole, DEFAULT_KPI_WEIGHTS } from "@/types";
+import { COMPANY_SHORT_LABELS, getKpiRole, DEFAULT_KPI_WEIGHTS } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -382,7 +382,9 @@ export default function HrEmployeesPage() {
                             onChange={() => toggleDepartment(dept.id)}
                             className="h-4 w-4 rounded border-input text-primary focus:ring-primary"
                           />
-                          <span>{dept.name}</span>
+                          <span>
+                            {COMPANY_SHORT_LABELS[dept.company] ?? dept.company} · {dept.name}
+                          </span>
                         </label>
                       ))
                     )}

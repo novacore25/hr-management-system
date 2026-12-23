@@ -2829,6 +2829,29 @@ Ketika staf ingin melakukan update, pengisian, atau pengubahan pada KPI yang tel
 - `npm run verify:kpitampil`: 26/26 PASS.
 - Server-side database verification: Muhammad Irsadur Rija & Maria Alvita Nancy terverifikasi `ka_tgt = 5.00`, `ms_tgt = 5.00`, `pct = 80.00%` & `40.00%`, kategori `good` & `critical`.
 
+---
+
+### [2026-12-23] Pemisahan Struktur Perusahaan (NovaCore Holding, TNT, HYPE) & Tombol Pulihkan Staf
+
+1. **Pemulihan Staf Resign / Dihapus / Ditolak**:
+   - `src/app/absensi/admin/staff/page.tsx`: Ditambahkan tombol **Aktifkan Kembali** pada tab `RESIGN`, `DIHAPUS`, dan `DITOLAK`.
+2. **Database Migration (`0028_company_departments.sql`)**:
+   - Menambahkan `departments.company`, `departments.is_active`, `users.company`, dan index unik `(company, name)`.
+   - Struktur divisi terpisah rapi untuk `Nova` (Holding: `Finance`, `HR & Legal`, `IT`, `Personal Assistant`), `TNT` (`Project Campaign`, `Content Creator`, `Content Creator Lampung`, `Account Executive`, `Sales`, `Campaign Admin`, `MCN & TAP`, `Project Brand`), dan `Hype` (`Project Campaign`, `Sales`, `Account Executive`, `Recruitment`, `Campaign Admin`).
+   - Divisi lama `HYPE` & `GOAT` diarsipkan (`is_active = false`) agar history KPI masa lalu tidak putus.
+3. **Backend DAL & API**:
+   - `src/server/dal/departments.ts` & `src/app/api/departments/route.ts`: Mendukung `company`, `includeArchived`, dan soft-archive otomatis di `deleteDepartment` bila divisi dipakai di history.
+   - `src/server/dal/staff.ts` & `src/server/dal/users.ts`: Sinkronisasi otomatis `users.company` dan `payroll_staff_settings.company` saat divisi staf diubah.
+   - `src/server/dal/quality.ts`: Mengembalikan `departmentId` dan `departmentCompany` untuk mencegah penggabungan divisi bernama sama lintas perusahaan.
+4. **Antarmuka UI**:
+   - `src/app/absensi/admin/settings/page.tsx`: Tambah divisi dengan pilihan perusahaan & tampilan dikelompokkan per perusahaan; checkbox lokasi kantor menampilkan label perusahaan.
+   - `src/app/absensi/admin/staff/page.tsx`: Filter perusahaan, tampilan `Perusahaan · Divisi`, dan `<optgroup>` per perusahaan saat edit divisi.
+   - `src/app/dashboard/executive/overview/page.tsx`, `hr/divisions`, `executive/divisions`, `executive/quality`, `hr/quality`, `head/quality`, `hr/employees`, `KpiFormPage.tsx`: Pengelompokan & filter per perusahaan dengan label unik `Perusahaan · Divisi`.
+
+### Hasil Verifikasi
+- `npm run verify`: `tsc --noEmit` bersih, 0 stub, 10/10 pass.
+- `npm run verify:build`: 63/63 routes + middleware lolos (PASS).
+
 
 
 
@@ -3056,6 +3079,29 @@ Ketika staf ingin melakukan update, pengisian, atau pengubahan pada KPI yang tel
 - `npm run verify:build`: 63/63 routes lolos (PASS), middleware ter-build.
 - `npm run verify:kpitampil`: 26/26 PASS.
 - Server-side database verification: Muhammad Irsadur Rija & Maria Alvita Nancy terverifikasi `ka_tgt = 5.00`, `ms_tgt = 5.00`, `pct = 80.00%` & `40.00%`, kategori `good` & `critical`.
+
+---
+
+### [2026-12-23] Pemisahan Struktur Perusahaan (NovaCore Holding, TNT, HYPE) & Tombol Pulihkan Staf
+
+1. **Pemulihan Staf Resign / Dihapus / Ditolak**:
+   - `src/app/absensi/admin/staff/page.tsx`: Ditambahkan tombol **Aktifkan Kembali** pada tab `RESIGN`, `DIHAPUS`, dan `DITOLAK`.
+2. **Database Migration (`0028_company_departments.sql`)**:
+   - Menambahkan `departments.company`, `departments.is_active`, `users.company`, dan index unik `(company, name)`.
+   - Struktur divisi terpisah rapi untuk `Nova` (Holding: `Finance`, `HR & Legal`, `IT`, `Personal Assistant`), `TNT` (`Project Campaign`, `Content Creator`, `Content Creator Lampung`, `Account Executive`, `Sales`, `Campaign Admin`, `MCN & TAP`, `Project Brand`), dan `Hype` (`Project Campaign`, `Sales`, `Account Executive`, `Recruitment`, `Campaign Admin`).
+   - Divisi lama `HYPE` & `GOAT` diarsipkan (`is_active = false`) agar history KPI masa lalu tidak putus.
+3. **Backend DAL & API**:
+   - `src/server/dal/departments.ts` & `src/app/api/departments/route.ts`: Mendukung `company`, `includeArchived`, dan soft-archive otomatis di `deleteDepartment` bila divisi dipakai di history.
+   - `src/server/dal/staff.ts` & `src/server/dal/users.ts`: Sinkronisasi otomatis `users.company` dan `payroll_staff_settings.company` saat divisi staf diubah.
+   - `src/server/dal/quality.ts`: Mengembalikan `departmentId` dan `departmentCompany` untuk mencegah penggabungan divisi bernama sama lintas perusahaan.
+4. **Antarmuka UI**:
+   - `src/app/absensi/admin/settings/page.tsx`: Tambah divisi dengan pilihan perusahaan & tampilan dikelompokkan per perusahaan; checkbox lokasi kantor menampilkan label perusahaan.
+   - `src/app/absensi/admin/staff/page.tsx`: Filter perusahaan, tampilan `Perusahaan · Divisi`, dan `<optgroup>` per perusahaan saat edit divisi.
+   - `src/app/dashboard/executive/overview/page.tsx`, `hr/divisions`, `executive/divisions`, `executive/quality`, `hr/quality`, `head/quality`, `hr/employees`, `KpiFormPage.tsx`: Pengelompokan & filter per perusahaan dengan label unik `Perusahaan · Divisi`.
+
+### Hasil Verifikasi
+- `npm run verify`: `tsc --noEmit` bersih, 0 stub, 10/10 pass.
+- `npm run verify:build`: 63/63 routes + middleware lolos (PASS).
 
 
 

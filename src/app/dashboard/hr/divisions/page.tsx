@@ -1,10 +1,11 @@
 "use client";
 
-import { useDepartments } from "@/hooks/useDivisions";
+import { useDepartmentsWithId } from "@/hooks/useDivisions";
 import { useAllUsers } from "@/hooks/useUsers";
+import { COMPANY_LABELS, type CompanyCode } from "@/types";
 
 export default function HrDivisionsPage() {
-  const { departments, isLoading } = useDepartments();
+  const { departments, isLoading } = useDepartmentsWithId();
   const { users } = useAllUsers();
 
   if (isLoading) {
@@ -15,35 +16,46 @@ export default function HrDivisionsPage() {
     );
   }
 
-  const usersByDepartment: Record<string, number> = {};
+  const usersByDeptId: Record<string, number> = {};
   users.forEach((u) => {
-    if (u.department) {
-      usersByDepartment[u.department] = (usersByDepartment[u.department] ?? 0) + 1;
+    if (u.absensiStatus === "active" && u.departmentId) {
+      usersByDeptId[u.departmentId] = (usersByDeptId[u.departmentId] ?? 0) + 1;
     }
   });
 
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-base font-semibold">Departemen</h2>
+        <h2 className="text-base font-semibold">Departemen &amp; Perusahaan</h2>
         <p className="text-sm text-muted-foreground">
-          {departments.length} departemen · Dikelola melalui aplikasi absensi
+          {departments.length} departemen aktif · Dikelola melalui Pengaturan Absensi
         </p>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {departments.map((dept) => (
-          <div
-            key={dept}
-            className="rounded-xl border border-border bg-card px-4 py-3"
-          >
-            <p className="text-sm font-semibold">{dept}</p>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              {usersByDepartment[dept] ?? 0} anggota aktif
-            </p>
+      {(["Nova", "TNT", "Hype"] as CompanyCode[]).map((comp) => {
+        const list = departments.filter((d) => d.company === comp);
+        if (list.length === 0) return null;
+        return (
+          <div key={comp} className="space-y-3">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              {COMPANY_LABELS[comp]} ({list.length})
+            </h3>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {list.map((dept) => (
+                <div
+                  key={dept.id}
+                  className="rounded-xl border border-border bg-card px-4 py-3"
+                >
+                  <p className="text-sm font-semibold">{dept.name}</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    {usersByDeptId[dept.id] ?? 0} anggota aktif
+                  </p>
+                </div>
+              ))}
+            </div>
           </div>
-        ))}
-      </div>
+        );
+      })}
     </div>
   );
 }

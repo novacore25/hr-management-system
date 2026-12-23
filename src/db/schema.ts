@@ -180,6 +180,7 @@ export const users = pgTable("users", {
   departmentId: uuid("department_id").references(() => departments.id, {
     onDelete: "set null",
   }),
+  company: companyEnum("company").notNull().default("Nova"),
   position: text("position"),
   photoUrl: text("photo_url"),
   managedDepartments: jsonb("managed_departments").$type<string[]>().default([]),
@@ -294,13 +295,24 @@ export const verificationTokens = pgTable(
 // ORGANISASI
 // ═══════════════════════════════════════════════════════════════
 
-export const departments = pgTable("departments", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  name: text("name").notNull(),
-  createdAt: timestamp("created_at", { withTimezone: true })
-    .notNull()
-    .defaultNow(),
-});
+export const departments = pgTable(
+  "departments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull(),
+    company: companyEnum("company").notNull().default("Nova"),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => ({
+    uniqueCompanyName: uniqueIndex("departments_company_name_unique").on(
+      t.company,
+      t.name,
+    ),
+  }),
+);
 
 // ═══════════════════════════════════════════════════════════════
 // MODUL KPI

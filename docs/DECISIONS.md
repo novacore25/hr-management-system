@@ -525,6 +525,25 @@ Terdapat anomali pada KPI Lead Tim dan Kualitas di mana staf dengan nilai aktual
    - `ExpandableStaffGrid.tsx`: `displayPct` dihitung dari `(displayActual / monthlyTarget) * 100` bila `monthlyTarget > 0` untuk semua tipe KPI.
    - Halaman Evaluasi Kualitas (`executive/quality`, `head/quality`, `hr/quality`, `hr/evaluasi-hr`): Menyesuaikan format tampilan dengan unit KPI (`formatScoreValue`), sehingga skala 1–5 tampil `4 / 5` dan placeholder `Skala 1-5`, sedangkan persentase tampil `90.7% / 100.0%` dan placeholder `Nilai %`.
 
+---
+
+### [2026-12-23] Pemisahan Struktur Perusahaan (NovaCore Holding, TNT, HYPE) dan Divisi Per Perusahaan
+
+**Konteks:**
+Sebelumnya seluruh entitas organisasi disimpan datar di tabel `departments` tanpa pemisahan perusahaan, sehingga divisi lintas perusahaan (seperti `Project Campaign`, `Sales`, `Account Executive`, `Campaign Admin` yang ada di TNT maupun HYPE) tidak bisa dibedakan, sementara `HYPE` tersimpan sebagai satu nama divisi.
+
+**Keputusan:**
+1. **Memanfaatkan `companyEnum` Eksisting (`Nova`, `TNT`, `Hype`) via Migrasi 0028**:
+   - Menambahkan kolom `company` dan `is_active` pada tabel `departments`, serta `company` pada tabel `users`.
+   - Mengganti unique constraint global `departments_name_unique` menjadi unik per `(company, name)` (`departments_company_name_unique`).
+2. **Preservasi 100% History KPI, Absensi, & Cuti**:
+   - Record `departments` lama tidak pernah di-`DELETE` jika masih memiliki referensi di `kpi_assignments` atau `users` (`deleteDepartment` otomatis melakukan soft-archive `is_active = false`).
+   - Divisi lama `HYPE` & `GOAT` diarsipkan (`is_active = false`), `Finance & HR` di-rename menjadi `Finance` (Holding `Nova`), `BRAND` menjadi `Project Brand` (`TNT`), dan dibuatkan divisi baru `HR & Legal`, `IT` (`Nova`), `Content Creator Lampung`, `Campaign Admin`, `Sales` (`TNT`), serta `Project Campaign`, `Account Executive`, `Recruitment`, `Campaign Admin` (`Hype`).
+   - Marcella Dian Mutiara & Nadya Hairulnisa dipindahkan ke `HR & Legal` (`Nova`) tanpa mengubah history KPI bulan-bulan sebelumnya.
+3. **Sinkronisasi Otomatis & Pencegahan Tabrakan Nama Divisi**:
+   - `updateStaff` otomatis menyinkronkan `users.company` dan `payroll_staff_settings.company` saat divisi staf diubah.
+   - Overview KPI, Evaluasi Kualitas, Divisi, Pengaturan Lokasi Absensi, dan Kelola Karyawan kini menampilkan label `[Perusahaan] · [Divisi]` serta filter perusahaan agar divisi bernama sama di TNT dan HYPE tidak tergabung.
+
 
 
 

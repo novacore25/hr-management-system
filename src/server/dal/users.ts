@@ -23,6 +23,7 @@ type UserRow = {
   sickQuota: number;
   isHidden: boolean;
   departmentName: string | null;
+  company: User["company"];
 };
 
 /**
@@ -40,6 +41,7 @@ function toUser(row: UserRow): User {
     departmentId: row.departmentId,
     departmentName: row.departmentName,
     department: row.departmentName, // duplikat — dipertahankan demi kompatibilitas
+    company: row.company,
     position: row.position,
     photoUrl: row.photoUrl ?? row.image,
     createdAt: row.createdAt?.toISOString() ?? "",
@@ -72,6 +74,7 @@ const userWithDept = {
   sickQuota: users.sickQuota,
   isHidden: users.isHidden,
   departmentName: departments.name,
+  company: users.company,
 };
 
 /** Ambil 1 user berdasarkan id. */

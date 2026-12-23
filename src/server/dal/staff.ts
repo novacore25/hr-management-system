@@ -10,11 +10,13 @@ import {
   kpiAssignments,
   kpis,
   holidays,
+  payrollStaffSettings,
 } from "@/db/schema";
 import { writeLog } from "./absensi";
 import type {
   AbsensiRole,
   AbsensiStatus,
+  CompanyCode,
 } from "@/types/index";
 
 /** Baris users + nama departemen, untuk halaman admin staf. */
@@ -28,6 +30,7 @@ export type StaffRow = {
   absensiStatus: AbsensiStatus;
   departmentId: string | null;
   departmentName: string | null;
+  company: CompanyCode;
   position: string | null;
   leaveQuota: number;
   sickQuota: number;
@@ -83,6 +86,7 @@ const staffSelect = {
   isHidden: users.isHidden,
   createdAt: users.createdAt,
   departmentName: departments.name,
+  company: users.company,
   managedDepartments: users.managedDepartments,
 
   nik: users.nik,
@@ -193,6 +197,7 @@ export async function listStaff(params?: {
       absensiStatus: r.absensiStatus,
       departmentId: r.departmentId,
       departmentName: r.departmentName,
+      company: (r.company as CompanyCode) ?? "Nova",
       position: r.position,
       leaveQuota: r.leaveQuota,
       sickQuota: r.sickQuota,
@@ -263,6 +268,7 @@ export type StaffPatch = {
   email?: string;
   position?: string | null;
   departmentId?: string | null;
+  company?: CompanyCode;
   absensiRole?: AbsensiRole;
   absensiStatus?: AbsensiStatus;
   leaveQuota?: number;
@@ -310,6 +316,7 @@ const PROFILE_FIELDS = [
   "email",
   "position",
   "departmentId",
+  "company",
   "absensiRole",
   "absensiStatus",
   "leaveQuota",
@@ -424,7 +431,34 @@ export async function updateStaff(
     }
   }
 
+  // Jika divisi staf diubah, sinkronkan company + department text + kpiAssignments bulan aktif
+  if (values.departmentId !== undefined) {
+    if (values.departmentId) {
+      const [dept] = await db
+        .select({ company: departments.company, name: departments.name })
+        .from(departments)
+        .where(eq(departments.id, String(values.departmentId)))
+        .limit(1);
+      if (dept) {
+        values.company = dept.company;
+        values.department = dept.name;
+      }
+    } else {
+      values.department = null;
+    }
+  }
+
   await db.update(users).set(values).where(eq(users.id, id));
+
+  if (values.company !== undefined) {
+    await db
+      .update(payrollStaffSettings)
+      .set({
+        company: values.company as CompanyCode,
+        updatedAt: new Date(),
+      })
+      .where(eq(payrollStaffSettings.userId, id));
+  }
 
   // Jika divisi staf diubah, sinkronkan juga kpiAssignments bulan aktif
   // agar dashboard KPI, Executive Overview, dan Quality langsung menampilkan
@@ -532,6 +566,15 @@ export async function createStaff(
   // Id sementara supaya FK aman; akan Detector换成 string id Auth.js
   // begitu user pertama kali login dengan Google.
   const id = `pending-${email}`;
+  let resolvedCompany: CompanyCode = "Nova";
+  if (input.departmentId) {
+    const [dept] = await db
+      .select({ company: departments.company })
+      .from(departments)
+      .where(eq(departments.id, input.departmentId))
+      .limit(1);
+    if (dept) resolvedCompany = dept.company as CompanyCode;
+  }
 
   await db.insert(users).values({
     id,
@@ -541,6 +584,7 @@ export async function createStaff(
     absensiRole: input.absensiRole,
       absensiStatus: "pending",
     departmentId: input.departmentId,
+    company: resolvedCompany,
     managedDepartments:
       input.kpiRole === "head" && input.departmentId
         ? [input.departmentId]

@@ -3,13 +3,19 @@
 import { useState, useCallback } from "react";
 import { useApiQuery, useApiMutation } from "@/hooks/useApi";
 import { apiFetch, withQuery } from "@/lib/api-client";
-import type { AbsensiStatus } from "@/types";
+import {
+  COMPANY_LABELS,
+  COMPANY_SHORT_LABELS,
+  type AbsensiStatus,
+  type CompanyCode,
+  type DepartmentItem,
+  type KpiRole,
+} from "@/types";
 import ConfirmDialog from "@/components/absensi/ConfirmDialog";
 import { Search, UserMinus, UserCheck, RotateCcw, User, Settings2, X } from "lucide-react";
 import ExcelJS from "exceljs";
 import { toast } from "sonner";
 import { parseLateMinutes } from "@/lib/utils";
-import type { KpiRole } from "@/types";
 import { WilayahCascadingSelect } from "@/components/absensi/WilayahCascadingSelect";
 
 /**
@@ -30,6 +36,7 @@ interface StaffUser {
   absensiStatus: AbsensiStatus;
   departmentId: string | null;
   departmentName: string | null;
+  company: CompanyCode;
   position: string | null;
   leaveQuota: number;
   sickQuota: number;
@@ -78,6 +85,7 @@ type ConfirmCfg = { title: string; msg: string; type: "warning" | "danger"; onCo
 
 export default function AdminStaffPage() {
   const [statusFilter, setStatusFilter] = useState<AbsensiStatus>("active");
+  const [companyFilter, setCompanyFilter] = useState<"all" | CompanyCode>("all");
   const [editingProfile, setEditingProfile] = useState<StaffUser | null>(null);
   const [profileEdits, setProfileEdits] = useState<Partial<StaffUser>>({});
   const [profileTab, setProfileTab] = useState<"personal" | "roles" | "bank" | "quotas">("personal");
@@ -120,7 +128,7 @@ export default function AdminStaffPage() {
 
   const buildDepts = useCallback(() => "/api/departments", []);
   const { data: deptData } = useApiQuery<{
-    departments: { id: string; name: string }[];
+    departments: DepartmentItem[];
   }>(buildDepts, [], 60_000);
 
   const users = staffData?.staff ?? [];
@@ -405,11 +413,13 @@ export default function AdminStaffPage() {
     }
   };
 
-  const filtered = users.filter(
-    (u) =>
+  const filtered = users.filter((u) => {
+    if (companyFilter !== "all" && u.company !== companyFilter) return false;
+    return (
       u.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       u.email.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+    );
+  });
 
   return (
     <div className="space-y-6 pb-20">
@@ -422,7 +432,18 @@ export default function AdminStaffPage() {
             Manajemen Profil, Akses, dan Kuota Cuti
           </p>
         </div>
-        <div className="flex gap-2 w-full md:w-auto">
+        <div className="flex gap-2 w-full md:w-auto flex-wrap">
+          <select
+            value={companyFilter}
+            onChange={(e) => setCompanyFilter(e.target.value as "all" | CompanyCode)}
+            className="ab-input text-xs w-40 font-bold"
+            title="Filter perusahaan"
+          >
+            <option value="all">Semua Perusahaan</option>
+            <option value="Nova">NovaCore (Holding)</option>
+            <option value="TNT">TNT</option>
+            <option value="Hype">HYPE</option>
+          </select>
           <input
             type="month"
             value={selectedPeriod}
@@ -542,8 +563,10 @@ export default function AdminStaffPage() {
               <div className="space-y-3 mb-6">
                 <div className="grid grid-cols-2 gap-3 text-[10px] text-[var(--ab-text-dim)]">
                   <div>
-                    <span className="block font-black uppercase tracking-widest text-[8px] mb-1">Divisi</span>
-                    <span className="font-bold text-[var(--ab-text-main)]">{u.departmentName ?? "-"}</span>
+                    <span className="block font-black uppercase tracking-widest text-[8px] mb-1">Perusahaan &amp; Divisi</span>
+                    <span className="font-bold text-[var(--ab-text-main)]">
+                      {COMPANY_SHORT_LABELS[u.company] ?? u.company} · {u.departmentName ?? "-"}
+                    </span>
                   </div>
                   <div>
                     <span className="block font-black uppercase tracking-widest text-[8px] mb-1">Posisi</span>
@@ -943,7 +966,19 @@ export default function AdminStaffPage() {
                     <label className="text-[9px] font-black uppercase text-[var(--ab-text-dim)] tracking-widest ml-1">Divisi / Penempatan</label>
                     <select value={getEdit("departmentId") ?? ""} onChange={e => patchEdit({ departmentId: e.target.value || null })} className="ab-input text-xs w-full">
                       <option value="">-- Belum ada Divisi --</option>
-                      {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                      {(["Nova", "TNT", "Hype"] as CompanyCode[]).map((comp) => {
+                        const list = departments.filter((d) => d.company === comp);
+                        if (list.length === 0) return null;
+                        return (
+                          <optgroup key={comp} label={COMPANY_LABELS[comp]}>
+                            {list.map((d) => (
+                              <option key={d.id} value={d.id}>
+                                {d.name}
+                              </option>
+                            ))}
+                          </optgroup>
+                        );
+                      })}
                     </select>
                   </div>
                   <div className="space-y-1">
@@ -1023,7 +1058,9 @@ export default function AdminStaffPage() {
                                 }}
                                 className="rounded text-purple-600 focus:ring-purple-500"
                               />
-                              <span className="truncate">{d.name}</span>
+                              <span className="truncate">
+                                {COMPANY_SHORT_LABELS[d.company] ?? d.company} · {d.name}
+                              </span>
                             </label>
                           );
                         })}
